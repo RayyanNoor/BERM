@@ -1,0 +1,69 @@
+{% extends "reviews/base.html" %}
+{% block title %}{{ review.title }} · Studies · NotRayyan{% endblock %}
+{% block content %}
+  {% include "reviews/_review_header.html" %}
+
+  <div class="mb-4 grid gap-4 md:grid-cols-2">
+    <section class="rounded-lg border border-gray-200 bg-white p-4">
+      <h2 class="text-sm font-semibold text-gray-900">Inclusion criteria</h2>
+      <p class="mt-2 whitespace-pre-wrap text-sm text-gray-700">{{ review.inclusion_criteria|default:"None recorded." }}</p>
+    </section>
+    <section class="rounded-lg border border-gray-200 bg-white p-4">
+      <h2 class="text-sm font-semibold text-gray-900">Exclusion criteria</h2>
+      <p class="mt-2 whitespace-pre-wrap text-sm text-gray-700">{{ review.exclusion_criteria|default:"None recorded." }}</p>
+    </section>
+  </div>
+
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-lg font-semibold">Studies</h2>
+    <div class="flex gap-2">
+      <a href="{% url 'reviews:study_add' review.pk %}" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Add study</a>
+      <a href="{% url 'reviews:study_import' review.pk %}" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Import CSV</a>
+    </div>
+  </div>
+
+  {% if studies %}
+    <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+      <table class="w-full min-w-[960px] text-left text-sm">
+        <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+          <tr>
+            <th class="w-[36%] px-4 py-2 font-medium">Title</th>
+            <th class="px-4 py-2 font-medium">Authors</th>
+            <th class="px-4 py-2 font-medium">Year</th>
+            <th class="px-4 py-2 font-medium">Status</th>
+            <th class="px-4 py-2 font-medium">Source</th>
+            {% if is_owner %}<th class="px-4 py-2 font-medium"></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {% for study in studies %}
+            <tr>
+              <td class="px-4 py-3 font-medium text-gray-900">
+                {{ study.title }}
+                {% if study.status == "excluded" and study.exclusion_reason %}
+                  <p class="mt-1 font-normal text-xs text-red-700">{{ study.exclusion_reason }}</p>
+                {% endif %}
+              </td>
+              <td class="px-4 py-3 text-gray-700">{{ study.authors|default:"—" }}</td>
+              <td class="px-4 py-3 text-gray-700">{{ study.year|default:"—" }}</td>
+              <td class="px-4 py-3">{% include "reviews/_badge.html" %}</td>
+              <td class="px-4 py-3 text-gray-700">{% include "reviews/_source.html" %}</td>
+              {% if is_owner %}
+                <td class="px-4 py-3 text-right">
+                  <form method="post" action="{% url 'reviews:study_delete' review.pk study.pk %}" onsubmit="return confirm('Delete this study?');">
+                    {% csrf_token %}
+                    <button type="submit" class="text-sm text-red-600 hover:underline">Delete</button>
+                  </form>
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600">
+      No studies yet. Add one manually or paste a CSV.
+    </div>
+  {% endif %}
+{% endblock %}

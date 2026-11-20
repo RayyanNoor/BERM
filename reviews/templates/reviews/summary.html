@@ -1,0 +1,68 @@
+{% extends "reviews/base.html" %}
+{% block title %}Summary · NotRayyan{% endblock %}
+{% block content %}
+  {% include "reviews/_review_header.html" %}
+
+  <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+    <div class="rounded-lg border border-gray-200 bg-white p-4">
+      <p class="text-xs uppercase tracking-wide text-gray-500">Total</p>
+      <p class="mt-1 text-2xl font-semibold">{{ counts.total }}</p>
+    </div>
+    <div class="rounded-lg border border-gray-200 bg-white p-4">
+      <p class="text-xs uppercase tracking-wide text-green-700">Included</p>
+      <p class="mt-1 text-2xl font-semibold">{{ counts.included }}</p>
+    </div>
+    <div class="rounded-lg border border-gray-200 bg-white p-4">
+      <p class="text-xs uppercase tracking-wide text-red-700">Excluded</p>
+      <p class="mt-1 text-2xl font-semibold">{{ counts.excluded }}</p>
+    </div>
+    <div class="rounded-lg border border-gray-200 bg-white p-4">
+      <p class="text-xs uppercase tracking-wide text-yellow-700">Maybe</p>
+      <p class="mt-1 text-2xl font-semibold">{{ counts.maybe }}</p>
+    </div>
+    <div class="rounded-lg border border-gray-200 bg-white p-4">
+      <p class="text-xs uppercase tracking-wide text-gray-500">Pending</p>
+      <p class="mt-1 text-2xl font-semibold">{{ counts.pending }}</p>
+    </div>
+  </div>
+
+  <h2 class="mb-3 text-lg font-semibold">Included studies</h2>
+  {% if rows %}
+    <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+      <table class="w-full min-w-[960px] text-left text-sm">
+        <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+          <tr>
+            <th class="px-4 py-2 font-medium">Title</th>
+            <th class="px-4 py-2 font-medium">Authors</th>
+            <th class="px-4 py-2 font-medium">Year</th>
+            <th class="px-4 py-2 font-medium">Sample size</th>
+            <th class="px-4 py-2 font-medium">Methodology</th>
+            <th class="px-4 py-2 font-medium">Key findings</th>
+            <th class="px-4 py-2 font-medium">Notes</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {% for row in rows %}
+            <tr class="align-top">
+              <td class="px-4 py-3 font-medium">{{ row.study.title }}</td>
+              <td class="px-4 py-3">{{ row.study.authors|default:"—" }}</td>
+              <td class="px-4 py-3">{{ row.study.year|default:"—" }}</td>
+              {% if row.has_data %}
+                <td class="px-4 py-3">{{ row.extraction.sample_size|default:"—" }}</td>
+                <td class="max-w-xs whitespace-pre-wrap px-4 py-3">{{ row.extraction.methodology|default:"—" }}</td>
+                <td class="max-w-xs whitespace-pre-wrap px-4 py-3">{{ row.extraction.key_findings|default:"—" }}</td>
+                <td class="max-w-xs whitespace-pre-wrap px-4 py-3">{{ row.study.notes|default:"—" }}</td>
+              {% else %}
+                <td colspan="4" class="px-4 py-3 text-gray-500">Not extracted yet</td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600">
+      No included studies yet.
+    </div>
+  {% endif %}
+{% endblock %}

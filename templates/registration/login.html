@@ -1,0 +1,15 @@
+{% extends "reviews/base.html" %}
+{% block title %}Log in · NotRayyan{% endblock %}
+{% block content %}
+  <div class="mx-auto max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+    <h1 class="text-xl font-semibold">Log in</h1>
+    <p class="mt-1 text-sm text-gray-500">Demo account: demo / demo12345</p>
+    <form method="post" class="mt-4">
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      {% include "reviews/_form_fields.html" %}
+      <button type="submit" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Log in</button>
+    </form>
+    <p class="mt-4 text-sm text-gray-600">No account? <a href="{% url 'register' %}" class="text-indigo-600 hover:underline">Register</a></p>
+  </div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% if study.source_is_url %}
+  <a href="{{ study.source }}" class="text-indigo-600 hover:underline" target="_blank" rel="noopener noreferrer">{{ study.source }}</a>
+{% elif study.source %}
+  {{ study.source }}
+{% else %}
+  —
+{% endif %}

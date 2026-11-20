@@ -1,0 +1,119 @@
+from django import forms
+from django.contrib.auth.forms import AuthenticationForm
+from django.core.exceptions import ValidationError
+
+from .models import DataExtraction, Review, Study
+
+INPUT_CLASS = (
+    "w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm "
+    "focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+)
+
+
+def style_form(form):
+    """Add the same Tailwind classes to every text widget."""
+    for field in form.fields.values():
+        widget = field.widget
+        if getattr(widget, "input_type", "") == "checkbox":
+            continue
+        existing = widget.attrs.get("class", "")
+        widget.attrs["class"] = f"{INPUT_CLASS} {existing}".strip()
+    return form
+
+
+def clean_optional_year(value):
+    """Return a publication year, or None when the cell is blank."""
+    if value is None:
+        return None
+    if isinstance(value, int):
+        year = value
+    else:
+        text = str(value).strip()
+        if text == "":
+            return None
+        if not text.isdigit():
+            raise ValidationError(f"'{text}' is not a valid year.")
+        year = int(text)
+    if year < 1000 or year > 2100:
+        raise ValidationError("Enter a year between 1000 and 2100.")
+    return year
+
+
+class StyledForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style_form(self)
+
+
+class StyledModelForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style_form(self)
+
+
+class ReviewForm(StyledModelForm):
+    class Meta:
+        model = Review
+        fields = ["title", "description", "inclusion_criteria", "exclusion_criteria"]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+            "inclusion_criteria": forms.Textarea(attrs={"rows": 4}),
+            "exclusion_criteria": forms.Textarea(attrs={"rows": 4}),
+        }
+
+
+class StudyForm(StyledModelForm):
+    class Meta:
+        model = Study
+        fields = ["title", "authors", "year", "abstract", "source"]
+        widgets = {"abstract": forms.Textarea(attrs={"rows": 6})}
+
+    def clean_year(self):
+        try:
+            return clean_optional_year(self.cleaned_data.get("year"))
+        except ValidationError as exc:
+            raise forms.ValidationError(exc.messages) from exc
+
+
+class StudyImportForm(StyledForm):
+    csv_text = forms.CharField(
+        label="Paste CSV",
+        widget=forms.Textarea(attrs={"rows": 12, "spellcheck": "false"}),
+        help_text="One study per line: title,authors,year,abstract,source. Wrap a field in quotes if it contains a comma.",
+    )
+
+
+class ScreeningForm(StyledForm):
+    exclusion_reason = forms.CharField(
+        label="Exclusion reason",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Required when you choose Exclude.",
+    )
+
+
+class ExtractionForm(StyledModelForm):
+    notes = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 4}))
+    field_order = ["sample_size", "methodology", "key_findings", "notes"]
+
+    class Meta:
+        model = DataExtraction
+        fields = ["sample_size", "methodology", "key_findings"]
+        widgets = {
+            "methodology": forms.Textarea(attrs={"rows": 4}),
+            "key_findings": forms.Textarea(attrs={"rows": 5}),
+        }
+
+
+class LoginForm(AuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style_form(self)
+
+
+class MemberForm(StyledForm):
+    identifier = forms.CharField(
+        label="Username or email",
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "username or email"}),
+    )

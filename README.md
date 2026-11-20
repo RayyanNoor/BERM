@@ -1,0 +1,91 @@
+# NotRayyan
+
+A small systematic-literature-review tool for a university assignment. It follows the Rayyan workflow (review, import, screen, extract, summarise) with a simple Django implementation.
+
+Tested with Python 3.12 and Django 5.2. Use Python 3.11 or newer. The `python` command on some machines is still 3.10, so the steps below create a 3.12 virtual environment.
+
+Styling loads from the Tailwind CDN, so the browser needs internet access for the page to look styled.
+
+## Setup
+
+From this folder (the one that contains `manage.py`):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver
+```
+
+If PowerShell blocks activation, call the venv Python directly:
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python manage.py migrate
+.\.venv\Scripts\python manage.py seed_demo
+.\.venv\Scripts\python manage.py runserver
+```
+
+Optional, for `/admin/`:
+
+```powershell
+python manage.py createsuperuser
+```
+
+Then open http://127.0.0.1:8000/ and log in as **demo** / **demo12345**.
+
+Running `seed_demo` again resets that password and does not duplicate the sample studies. To start over, stop the server, delete `db.sqlite3`, then run `migrate` and `seed_demo` again.
+
+## URLs
+
+| URL | What it is |
+| --- | --- |
+| `/` | Dashboard of reviews you own or belong to |
+| `/accounts/register/` | Create an account |
+| `/accounts/login/` | Log in |
+| `/accounts/logout/` | Log out (POST) |
+| `/admin/` | Django admin |
+| `/reviews/new/` | Create a review |
+| `/reviews/<id>/` | Studies tab |
+| `/reviews/<id>/edit/` | Edit review (owner) |
+| `/reviews/<id>/screening/` | Include / exclude / maybe |
+| `/reviews/<id>/extraction/` | Included studies |
+| `/reviews/<id>/extraction/<study_id>/` | Extraction form |
+| `/reviews/<id>/summary/` | Counts and extracted data |
+| `/reviews/<id>/members/` | Add or remove members (owner) |
+
+## Feature checklist
+
+- [x] Register, log in, and log out
+- [x] Dashboard lists reviews you own or are a member of
+- [x] Create, edit, and delete a review (owner), including inclusion and exclusion criteria
+- [x] Add a study manually
+- [x] Paste CSV to import studies (`title,authors,year,abstract,source`)
+- [x] Screen one study at a time: Include, Exclude (reason required), Maybe
+- [x] Progress counter: X of Y screened
+- [x] Data extraction for included studies (sample size, methodology, key findings, notes)
+- [x] Summary counts and a table of included studies
+- [x] Owner can add or remove members by username or email
+- [x] Members can view, add studies, screen, and extract; only the owner can edit or delete the review, delete studies, and manage members
+- [x] Logged-in non-members get 403
+- [x] `python manage.py seed_demo` creates demo / demo12345 and five sample studies
+
+## CSV import
+
+One study per line. A header row is optional. If a field contains a comma, wrap it in double quotes:
+
+```text
+title,authors,year,abstract,source
+"Evening smartphone use","Hale L, Guan S",2018,"Abstract text, with a comma.","10.1000/demo.sleep.1"
+```
+
+## Access
+
+- Anonymous visitors are sent to the login page.
+- The review owner can edit and delete the review, delete studies, and add or remove members.
+- A member can view the review, add and import studies, screen, and save extractions.
+- Anyone else who is logged in receives 403 on that review.
+
+Notes typed on the extraction form are stored on the study. Sample size is text so values like `n=320` are allowed.
