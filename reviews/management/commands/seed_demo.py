@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 
-from reviews.models import DataExtraction, Review, ReviewMember, Study
+from reviews.models import DataExtraction, Review, ReviewComment, ReviewMember, Study, Supervision
 
 
 class Command(BaseCommand):
@@ -41,10 +41,15 @@ class Command(BaseCommand):
             defaults={"role": ReviewMember.Role.OWNER},
         )
 
+        supervisor = self._supervisor_user()
+        Supervision.objects.get_or_create(student=user, supervisor=supervisor)
+
         if review.studies.exists():
+            self._ensure_comment(review, supervisor)
             self.stdout.write(
                 self.style.SUCCESS(
                     "Demo user is ready (password reset to demo12345). "
+                    "Supervisor login: supervisor / super12345. "
                     "The sample review already has studies, so none were added."
                 )
             )
@@ -121,4 +126,35 @@ class Command(BaseCommand):
             status=Study.Status.MAYBE,
         )
 
-        self.stdout.write(self.style.SUCCESS("Demo ready. Log in as demo / demo12345."))
+        self._ensure_comment(review, supervisor)
+        self.stdout.write(
+            self.style.SUCCESS(
+                "Demo ready. Log in as demo / demo12345. "
+                "Supervisor login: supervisor / super12345."
+            )
+        )
+
+    def _supervisor_user(self):
+        supervisor, _created = User.objects.get_or_create(
+            username="supervisor",
+            defaults={"email": "supervisor@example.com"},
+        )
+        supervisor.email = "supervisor@example.com"
+        supervisor.set_password("super12345")
+        supervisor.save()
+        return supervisor
+
+    def _ensure_comment(self, review, supervisor):
+        if review.comments.filter(author=supervisor).exists():
+            return
+        study = review.studies.filter(status=Study.Status.EXCLUDED).first()
+        ReviewComment.objects.create(
+            review=review,
+            author=supervisor,
+            study=study,
+            body=(
+                "The exclusion reason matches the protocol if sleep has to be a "
+                "primary outcome. Say that explicitly in the report, and check the "
+                "maybe study before you include it."
+            ),
+        )

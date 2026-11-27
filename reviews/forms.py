@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 
-from .models import DataExtraction, Review, Study
+from .models import DataExtraction, Review, ReviewComment, Study
 
 INPUT_CLASS = (
     "w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm "
@@ -117,3 +117,28 @@ class MemberForm(StyledForm):
         max_length=150,
         widget=forms.TextInput(attrs={"placeholder": "username or email"}),
     )
+
+
+class SupervisorForm(StyledForm):
+    identifier = forms.CharField(
+        label="Supervisor username or email",
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "username or email"}),
+    )
+
+
+class CommentForm(StyledModelForm):
+    class Meta:
+        model = ReviewComment
+        fields = ["body", "study"]
+        labels = {
+            "body": "Comment",
+            "study": "About a study (optional)",
+        }
+        widgets = {"body": forms.Textarea(attrs={"rows": 4})}
+
+    def __init__(self, *args, review, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["study"].queryset = review.studies.all()
+        self.fields["study"].required = False
+        self.fields["study"].empty_label = "General comment on the whole review"

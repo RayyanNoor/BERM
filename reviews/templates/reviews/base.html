@@ -3,38 +3,276 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}NotRayyan{% endblock %}</title>
+  <title>{% block title %}BERM{% endblock %}</title>
+  <script>
+    (function () {
+      var saved = localStorage.getItem("berm-theme");
+      document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
+    })();
+    function bermToggleTheme() {
+      var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("berm-theme", next);
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: #f4f2fb;
+      color: #12172b;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+    html[data-theme="dark"] body {
+      background: #070b1c;
+      color: #e8ecf7;
+    }
+    html[data-theme="dark"] .bg-white { background-color: #141a2f !important; }
+    html[data-theme="dark"] .bg-slate-50 { background-color: #0c1226 !important; }
+    html[data-theme="dark"] .bg-slate-100 { background-color: #1c243d !important; }
+    html[data-theme="dark"] .bg-gray-50 { background-color: #10172c !important; }
+    html[data-theme="dark"] .border-gray-200,
+    html[data-theme="dark"] .border-gray-300,
+    html[data-theme="dark"] .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
+      border-color: rgba(226, 232, 255, 0.12) !important;
+    }
+    html[data-theme="dark"] .text-gray-900 { color: #f7f8fc !important; }
+    html[data-theme="dark"] .text-gray-800 { color: #e4e8f4 !important; }
+    html[data-theme="dark"] .text-gray-700,
+    html[data-theme="dark"] .text-slate-700 { color: #c5cce0 !important; }
+    html[data-theme="dark"] .text-gray-600 { color: #a9b2c9 !important; }
+    html[data-theme="dark"] .text-gray-500 { color: #8e98b3 !important; }
+    html[data-theme="dark"] .text-indigo-600,
+    html[data-theme="dark"] .text-indigo-700 { color: #c4b5ff !important; }
+    html[data-theme="light"] .text-indigo-600,
+    html[data-theme="light"] .text-indigo-700 { color: #5b3de6 !important; }
+    .bg-indigo-600, .hover\:bg-indigo-700:hover, .hover\:bg-indigo-600:hover {
+      background-color: #6d4dff !important;
+    }
+    a.bg-indigo-600, button.bg-indigo-600, button.bg-green-600, button.bg-red-600, button.bg-yellow-400 {
+      border-radius: 9999px;
+    }
+    html[data-theme="dark"] .hover\:bg-gray-50:hover { background-color: #1b2340 !important; }
+    html[data-theme="dark"] .hover\:border-indigo-300:hover,
+    html[data-theme="dark"] .hover\:border-amber-300:hover { border-color: #8b73ff !important; }
+    html[data-theme="dark"] input,
+    html[data-theme="dark"] textarea,
+    html[data-theme="dark"] select {
+      background-color: #0c1224;
+      color: #f4f6fb;
+      border-color: rgba(226, 232, 255, 0.16);
+    }
+    html[data-theme="light"] input,
+    html[data-theme="light"] textarea,
+    html[data-theme="light"] select {
+      background-color: #ffffff;
+      color: #12172b;
+      border-color: rgba(18, 23, 43, 0.14);
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: #8b73ff;
+      box-shadow: 0 0 0 3px rgba(109, 77, 255, 0.25);
+    }
+    .berm-nav {
+      background: rgba(16, 22, 46, 0.82);
+      border: 1px solid rgba(226, 232, 255, 0.1);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(16px);
+    }
+    html[data-theme="light"] .berm-nav {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: rgba(18, 23, 43, 0.08);
+      box-shadow: 0 10px 30px rgba(18, 23, 43, 0.06);
+    }
+    .berm-brand { color: #ffffff; }
+    html[data-theme="light"] .berm-brand { color: #12172b; }
+    .berm-link { color: #cbd5e1; }
+    .berm-link:hover { color: #ffffff; }
+    html[data-theme="light"] .berm-link { color: #3d4660; }
+    html[data-theme="light"] .berm-link:hover { color: #12172b; }
+    .berm-user { color: #94a3b8; }
+    html[data-theme="light"] .berm-user { color: #5c657a; }
+    .berm-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      padding: 0.55rem 1rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    .berm-btn-primary { background: #6d4dff; color: white; }
+    .berm-btn-primary:hover { background: #5b3de6; }
+    .berm-btn-light { background: white; color: #12172b; }
+    .berm-btn-light:hover { background: #f3f0ff; }
+    html[data-theme="light"] .berm-btn-light {
+      background: #ffffff;
+      color: #12172b;
+      border: 1px solid rgba(18, 23, 43, 0.12);
+    }
+    .berm-theme {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(226, 232, 255, 0.16);
+      background: transparent;
+      color: #e8ecf7;
+      cursor: pointer;
+    }
+    html[data-theme="light"] .berm-theme {
+      border-color: rgba(18, 23, 43, 0.12);
+      background: #f4f2fb;
+      color: #12172b;
+    }
+    html[data-theme="dark"] .berm-icon-moon { display: none; }
+    html[data-theme="light"] .berm-icon-sun { display: none; }
+    .berm-footer {
+      border-top: 1px solid rgba(226, 232, 255, 0.08);
+      color: #8e98b3;
+      font-size: 0.75rem;
+    }
+    html[data-theme="light"] .berm-footer {
+      border-top-color: rgba(18, 23, 43, 0.08);
+      color: #6b7289;
+    }
+    .berm-chip {
+      background: #171d36;
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    html[data-theme="light"] .berm-chip {
+      background: #ffffff;
+      color: #12172b;
+      border-color: rgba(109, 77, 255, 0.16);
+      box-shadow: 0 8px 24px rgba(18, 23, 43, 0.06);
+    }
+    .berm-ghost {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    html[data-theme="light"] .berm-ghost {
+      border-color: rgba(109, 77, 255, 0.16);
+      background: rgba(255, 255, 255, 0.72);
+    }
+    html[data-theme="light"] .berm-hero {
+      background-color: #f6f5fb;
+      background-image:
+        linear-gradient(rgba(109, 77, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(109, 77, 255, 0.07) 1px, transparent 1px),
+        radial-gradient(circle at 50% 28%, rgba(109, 77, 255, 0.14), transparent 46%);
+    }
+    html[data-theme="light"] .berm-hero h1 { color: #12172b !important; }
+    html[data-theme="light"] .berm-lead { color: #5c657a !important; }
+    html[data-theme="light"] .berm-stroke { stroke: #241b4a; }
+    .review-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 260px));
+      gap: 0.75rem;
+    }
+    .review-card {
+      display: flex;
+      flex-direction: column;
+      border-radius: 1rem;
+      border: 1px solid rgba(109, 77, 255, 0.14);
+      background: #ffffff;
+      padding: 0.85rem 0.95rem 0.8rem;
+      box-shadow: 0 10px 24px rgba(36, 27, 74, 0.05);
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .review-card:hover {
+      transform: translateY(-2px);
+      border-color: #8b73ff;
+      box-shadow: 0 14px 28px rgba(109, 77, 255, 0.14);
+    }
+    html[data-theme="dark"] .review-card {
+      background: #141a2f;
+      border-color: rgba(226, 232, 255, 0.1);
+      box-shadow: none;
+    }
+    html[data-theme="dark"] .review-card:hover {
+      border-color: #8b73ff;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.28);
+    }
+    .review-role {
+      flex-shrink: 0;
+      border-radius: 999px;
+      padding: 0.12rem 0.5rem;
+      font-size: 0.68rem;
+      font-weight: 600;
+    }
+    .review-role-owner { background: rgba(109, 77, 255, 0.12); color: #5b3de6; }
+    .review-role-screener { background: #eef1f8; color: #3d4660; }
+    html[data-theme="dark"] .review-role-owner { background: rgba(109, 77, 255, 0.24); color: #d7ccff; }
+    html[data-theme="dark"] .review-role-screener { background: #1c243d; color: #c5cce0; }
+    .review-meter {
+      display: flex;
+      height: 0.35rem;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #ece8f8;
+    }
+    html[data-theme="dark"] .review-meter { background: #0c1226; }
+    .review-seg { display: block; height: 100%; }
+    .review-seg-in { background: #22c55e; }
+    .review-seg-ex { background: #f87171; }
+    .review-seg-maybe { background: #facc15; }
+    .review-kicker {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      background: rgba(109, 77, 255, 0.1);
+      color: #5b3de6;
+      padding: 0.15rem 0.55rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    html[data-theme="dark"] .review-kicker {
+      background: rgba(109, 77, 255, 0.2);
+      color: #d7ccff;
+    }
+  </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-gray-900">
-  <header class="border-b border-gray-200 bg-white">
-    <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-      <div class="flex items-center gap-6">
-        <a href="{% url 'reviews:dashboard' %}" class="text-lg font-semibold text-indigo-700">NotRayyan</a>
+<body class="flex min-h-screen flex-col">
+  {% block page %}
+  <header class="px-4 pt-5">
+    <div class="berm-nav mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-full px-3 py-2 pl-4">
+      <a href="{% url 'reviews:dashboard' %}" class="berm-brand flex items-center gap-2 text-sm font-semibold">
+        {% include "reviews/_logo.html" %}
+        BERM
+      </a>
+      {% if user.is_authenticated %}
+        <nav class="hidden items-center gap-6 text-sm sm:flex">
+          <a href="{% url 'reviews:dashboard' %}" class="berm-link">Dashboard</a>
+          <a href="{% url 'reviews:supervisors' %}" class="berm-link">Supervisors</a>
+        </nav>
+      {% endif %}
+      <div class="flex items-center gap-2">
+        {% include "reviews/_theme_toggle.html" %}
         {% if user.is_authenticated %}
-          <a href="{% url 'reviews:dashboard' %}" class="text-sm text-gray-600 hover:text-gray-900">Dashboard</a>
-        {% endif %}
-      </div>
-      <div class="flex items-center gap-3 text-sm">
-        {% if user.is_authenticated %}
-          <span class="text-gray-500">{{ user.username }}</span>
+          <span class="berm-user hidden text-sm sm:inline">{{ user.username }}</span>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button type="submit" class="text-gray-600 hover:text-gray-900">Log out</button>
+            <button type="submit" class="berm-btn berm-btn-primary">Log out</button>
           </form>
         {% else %}
-          <a href="{% url 'login' %}" class="text-gray-600 hover:text-gray-900">Log in</a>
-          <a href="{% url 'register' %}" class="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700">Register</a>
+          <a href="{% url 'register' %}" class="berm-btn berm-btn-light">Get started</a>
+          <a href="{% url 'login' %}" class="berm-btn berm-btn-primary">Log in</a>
         {% endif %}
       </div>
     </div>
   </header>
 
-  <main class="mx-auto max-w-6xl px-4 py-6">
+  <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
     {% if messages %}
       <ul class="mb-4 space-y-2">
         {% for message in messages %}
-          <li class="rounded-md px-3 py-2 text-sm {% if message.tags == 'error' %}bg-red-50 text-red-800{% elif message.tags == 'success' %}bg-green-50 text-green-800{% else %}bg-sky-50 text-sky-800{% endif %}">
+          <li class="rounded-xl px-3 py-2 text-sm {% if message.tags == 'error' %}bg-red-50 text-red-800{% elif message.tags == 'success' %}bg-green-50 text-green-800{% else %}bg-sky-50 text-sky-800{% endif %}">
             {{ message }}
           </li>
         {% endfor %}
@@ -42,5 +280,7 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% include "reviews/_footer.html" %}
+  {% endblock %}
 </body>
 </html>

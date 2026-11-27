@@ -1,4 +1,4 @@
-# NotRayyan
+# BERM
 
 A small systematic-literature-review tool for a university assignment. It follows the Rayyan workflow (review, import, screen, extract, summarise) with a simple Django implementation.
 
@@ -42,7 +42,8 @@ Running `seed_demo` again resets that password and does not duplicate the sample
 
 | URL | What it is |
 | --- | --- |
-| `/` | Dashboard of reviews you own or belong to |
+| `/` | Dashboard of your reviews, plus students who added you as supervisor |
+| `/supervisors/` | Add or remove your supervisor |
 | `/accounts/register/` | Create an account |
 | `/accounts/login/` | Log in |
 | `/accounts/logout/` | Log out (POST) |
@@ -50,27 +51,33 @@ Running `seed_demo` again resets that password and does not duplicate the sample
 | `/reviews/new/` | Create a review |
 | `/reviews/<id>/` | Studies tab |
 | `/reviews/<id>/edit/` | Edit review (owner) |
+| `/reviews/<id>/delete/` | Delete a review (owner, POST) |
+| `/reviews/<id>/studies/<study_id>/edit/` | Correct a study's details |
 | `/reviews/<id>/screening/` | Include / exclude / maybe |
 | `/reviews/<id>/extraction/` | Included studies |
 | `/reviews/<id>/extraction/<study_id>/` | Extraction form |
 | `/reviews/<id>/summary/` | Counts and extracted data |
 | `/reviews/<id>/members/` | Add or remove members (owner) |
+| `/reviews/<id>/comments/` | Comments on the review or on one study |
 
 ## Feature checklist
 
 - [x] Register, log in, and log out
 - [x] Dashboard lists reviews you own or are a member of
 - [x] Create, edit, and delete a review (owner), including inclusion and exclusion criteria
-- [x] Add a study manually
+- [x] Add a study manually, and correct its details later
+- [x] Open any study from the list to screen or change its decision
 - [x] Paste CSV to import studies (`title,authors,year,abstract,source`)
 - [x] Screen one study at a time: Include, Exclude (reason required), Maybe
 - [x] Progress counter: X of Y screened
 - [x] Data extraction for included studies (sample size, methodology, key findings, notes)
 - [x] Summary counts and a table of included studies
 - [x] Owner can add or remove members by username or email
-- [x] Members can view, add studies, screen, and extract; only the owner can edit or delete the review, delete studies, and manage members
+- [x] Members can view, add and correct studies, screen, and extract; only the owner can edit or delete the review, delete studies, and manage members
 - [x] Logged-in non-members get 403
-- [x] `python manage.py seed_demo` creates demo / demo12345 and five sample studies
+- [x] A student can add a supervisor by username or email
+- [x] A supervisor sees those students and their reviews, and can comment, but cannot screen, extract, or edit
+- [x] `python manage.py seed_demo` creates demo / demo12345, supervisor / super12345, and five sample studies
 
 ## CSV import
 
@@ -85,7 +92,11 @@ title,authors,year,abstract,source
 
 - Anonymous visitors are sent to the login page.
 - The review owner can edit and delete the review, delete studies, and add or remove members.
-- A member can view the review, add and import studies, screen, and save extractions.
+- A member can view the review, add and import studies, correct study details, screen, and save extractions.
+- Only the student who owns a review can delete it. A delete button is on the dashboard card and on the review page. Screeners and supervisors cannot delete it.
+- A supervisor chosen by the student (or by someone else on that review) can open the review, read every tab, and comment. They cannot change decisions, studies, or membership.
 - Anyone else who is logged in receives 403 on that review.
+
+The seed also creates **supervisor** / **super12345**, already linked to the demo student, with one comment on the excluded study.
 
 Notes typed on the extraction form are stored on the study. Sample size is text so values like `n=320` are allowed.

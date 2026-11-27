@@ -14,24 +14,37 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .forms import (
+    CommentForm,
     ExtractionForm,
     MemberForm,
     ReviewForm,
     ScreeningForm,
     StudyForm,
     StudyImportForm,
+    SupervisorForm,
     clean_optional_year,
     style_form,
 )
-from .models import DataExtraction, Review, ReviewMember, Study
+from .models import DataExtraction, Review, ReviewComment, ReviewMember, Study, Supervision
+
+
+def user_can_contribute(user, review):
+    """Owners and screeners can change studies. Supervisors only read and comment."""
+    return review.owner_id == user.id or review.memberships.filter(user=user).exists()
+
+
+def user_can_view_review(user, review):
+    if user_can_contribute(user, review):
+        return True
+    student_ids = set(review.memberships.values_list("user_id", flat=True))
+    student_ids.add(review.owner_id)
+    return Supervision.objects.filter(supervisor=user, student_id__in=student_ids).exists()
 
 
 def get_review_for_member(user, pk):
-    """Return the review when the user owns it or is a member. Otherwise 403."""
+    """Return the review for a member or for a supervisor of someone on it."""
     review = get_object_or_404(Review, pk=pk)
-    is_owner = review.owner_id == user.id
-    is_member = review.memberships.filter(user=user).exists()
-    if not is_owner and not is_member:
+    if not user_can_view_review(user, review):
         raise PermissionDenied("You do not have access to this review.")
     return review
 
@@ -39,6 +52,14 @@ def get_review_for_member(user, pk):
 def require_owner(user, review):
     if review.owner_id != user.id:
         raise PermissionDenied("Only the review owner can do that.")
+    return review
+
+
+def require_contributor(user, review):
+    if not user_can_contribute(user, review):
+        raise PermissionDenied(
+            "Only the owner and screeners can change this review. Supervisors can leave comments."
+        )
     return review
 
 
@@ -55,11 +76,52 @@ def ensure_owner_membership(review):
 
 
 def review_context(user, review, active_tab):
+    can_contribute = user_can_contribute(user, review)
     return {
         "review": review,
         "active_tab": active_tab,
         "is_owner": review.owner_id == user.id,
+        "can_contribute": can_contribute,
+        "supervisor_only": not can_contribute,
+        "comment_count": review.comments.count(),
     }
+
+
+def review_rows_for(user):
+    reviews = (
+        Review.objects.filter(Q(owner=user) | Q(memberships__user=user))
+        .select_related("owner")
+        .distinct()
+        .order_by("-created_at")
+    )
+    rows = []
+    for review in reviews:
+        counts = status_counts(review)
+        if review.owner_id == user.id:
+            role = "Owner"
+        else:
+            role = "Screener"
+        rows.append(
+            {
+                "review": review,
+                "role": role,
+                "total": counts["total"],
+                "screened": counts["total"] - counts["pending"],
+                "included": counts["included"],
+                "excluded": counts["excluded"],
+                "maybe": counts["maybe"],
+            }
+        )
+    return rows
+
+
+def safe_review_next(review, raw_next):
+    """Only follow a next URL that stays on this review."""
+    if not raw_next or not raw_next.startswith(f"/reviews/{review.pk}/"):
+        return None
+    if "\\" in raw_next or raw_next.startswith("//"):
+        return None
+    return raw_next
 
 
 def status_counts(review):
@@ -161,27 +223,73 @@ def register(request):
     return render(request, "registration/register.html", {"form": form})
 
 
-@login_required
 def dashboard(request):
-    reviews = (
-        Review.objects.filter(Q(owner=request.user) | Q(memberships__user=request.user))
-        .select_related("owner")
-        .distinct()
-        .order_by("-created_at")
+    if not request.user.is_authenticated:
+        return render(request, "reviews/landing.html")
+    student_groups = []
+    links = (
+        Supervision.objects.filter(supervisor=request.user)
+        .select_related("student")
+        .order_by("student__username")
     )
-    review_rows = []
-    for review in reviews:
-        counts = status_counts(review)
-        role = "Owner" if review.owner_id == request.user.id else "Screener"
-        review_rows.append(
+    for link in links:
+        student_groups.append(
             {
-                "review": review,
-                "role": role,
-                "total": counts["total"],
-                "screened": counts["total"] - counts["pending"],
+                "student": link.student,
+                "reviews": review_rows_for(link.student),
             }
         )
-    return render(request, "reviews/dashboard.html", {"review_rows": review_rows})
+    return render(
+        request,
+        "reviews/dashboard.html",
+        {
+            "review_rows": review_rows_for(request.user),
+            "student_groups": student_groups,
+            "my_supervisors": Supervision.objects.filter(student=request.user).select_related(
+                "supervisor"
+            ),
+        },
+    )
+
+
+@login_required
+def supervisors(request):
+    form = SupervisorForm()
+    if request.method == "POST":
+        form = SupervisorForm(request.POST)
+        if form.is_valid():
+            chosen = find_user(form.cleaned_data["identifier"])
+            if chosen is None:
+                form.add_error("identifier", "No user with that username or email.")
+            elif chosen.id == request.user.id:
+                form.add_error("identifier", "You cannot add yourself as a supervisor.")
+            elif Supervision.objects.filter(student=request.user, supervisor=chosen).exists():
+                form.add_error("identifier", f"{chosen.username} is already your supervisor.")
+            else:
+                Supervision.objects.create(student=request.user, supervisor=chosen)
+                messages.success(
+                    request,
+                    f"{chosen.username} can now read your reviews and leave comments.",
+                )
+                return redirect("reviews:supervisors")
+    return render(
+        request,
+        "reviews/supervisors.html",
+        {
+            "form": form,
+            "links": Supervision.objects.filter(student=request.user).select_related("supervisor"),
+        },
+    )
+
+
+@login_required
+@require_POST
+def supervisor_remove(request, pk):
+    link = get_object_or_404(Supervision, pk=pk, student=request.user)
+    username = link.supervisor.username
+    link.delete()
+    messages.success(request, f"Removed {username} as your supervisor.")
+    return redirect("reviews:supervisors")
 
 
 @login_required
@@ -236,6 +344,7 @@ def review_detail(request, pk):
 @login_required
 def study_add(request, pk):
     review = get_review_for_member(request.user, pk)
+    require_contributor(request.user, review)
     form = StudyForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         study = form.save(commit=False)
@@ -245,12 +354,31 @@ def study_add(request, pk):
         return redirect("reviews:review_detail", pk=review.pk)
     context = review_context(request.user, review, "studies")
     context["form"] = form
+    context["is_edit"] = False
+    return render(request, "reviews/study_form.html", context)
+
+
+@login_required
+def study_edit(request, pk, study_pk):
+    review = get_review_for_member(request.user, pk)
+    require_contributor(request.user, review)
+    study = get_object_or_404(Study, pk=study_pk, review=review)
+    form = StudyForm(request.POST or None, instance=study)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Study updated.")
+        return redirect("reviews:review_detail", pk=review.pk)
+    context = review_context(request.user, review, "studies")
+    context["form"] = form
+    context["study"] = study
+    context["is_edit"] = True
     return render(request, "reviews/study_form.html", context)
 
 
 @login_required
 def study_import(request, pk):
     review = get_review_for_member(request.user, pk)
+    require_contributor(request.user, review)
     form = StudyImportForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         parsed, errors = parse_study_csv(form.cleaned_data["csv_text"])
@@ -332,6 +460,7 @@ def screening(request, pk):
     form = ScreeningForm()
 
     if request.method == "POST":
+        require_contributor(request.user, review)
         study = _study_from_request(review, request.POST.get("study_id"))
         if study is None:
             messages.error(request, "That study is not in this review.")
@@ -382,6 +511,9 @@ def screening(request, pk):
             "next_id": next_id,
             "position": position,
             "all_done": counts["total"] > 0 and counts["pending"] == 0,
+            "study_comments": (
+                review.comments.filter(study=study).select_related("author") if study else []
+            ),
         }
     )
     return render(request, "reviews/screening.html", context)
@@ -401,6 +533,7 @@ def extraction_edit(request, pk, study_pk):
     study = get_object_or_404(Study, pk=study_pk, review=review, status=Study.Status.INCLUDED)
     extraction = DataExtraction.objects.filter(study=study).first()
     if request.method == "POST":
+        require_contributor(request.user, review)
         form = ExtractionForm(request.POST, instance=extraction)
         if form.is_valid():
             saved = form.save(commit=False)
@@ -468,3 +601,49 @@ def member_remove(request, pk, membership_pk):
         membership.delete()
         messages.success(request, f"Removed {username}.")
     return redirect("reviews:members", pk=review.pk)
+
+
+@login_required
+def comments(request, pk):
+    review = get_review_for_member(request.user, pk)
+    context = review_context(request.user, review, "comments")
+    context["form"] = CommentForm(review=review)
+    context["comment_list"] = review.comments.select_related("author", "study")
+    return render(request, "reviews/comments.html", context)
+
+
+@login_required
+def comment_create(request, pk):
+    review = get_review_for_member(request.user, pk)
+    if request.method != "POST":
+        return redirect("reviews:comments", pk=review.pk)
+    form = CommentForm(request.POST, review=review)
+    if form.is_valid():
+        comment = form.save(commit=False)
+        comment.review = review
+        comment.author = request.user
+        comment.save()
+        messages.success(request, "Comment added.")
+        nxt = safe_review_next(review, request.POST.get("next"))
+        if nxt:
+            return redirect(nxt)
+        return redirect("reviews:comments", pk=review.pk)
+    context = review_context(request.user, review, "comments")
+    context["form"] = form
+    context["comment_list"] = review.comments.select_related("author", "study")
+    return render(request, "reviews/comments.html", context)
+
+
+@login_required
+@require_POST
+def comment_delete(request, pk, comment_pk):
+    review = get_review_for_member(request.user, pk)
+    comment = get_object_or_404(ReviewComment, pk=comment_pk, review=review)
+    if comment.author_id != request.user.id and review.owner_id != request.user.id:
+        raise PermissionDenied("You can only delete your own comments.")
+    comment.delete()
+    messages.success(request, "Comment deleted.")
+    nxt = safe_review_next(review, request.POST.get("next"))
+    if nxt:
+        return redirect(nxt)
+    return redirect("reviews:comments", pk=review.pk)

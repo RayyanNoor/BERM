@@ -62,6 +62,47 @@ class Study(models.Model):
         return self.source.startswith("http://") or self.source.startswith("https://")
 
 
+class Supervision(models.Model):
+    """A student chooses a user who may read their reviews and comment."""
+
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name="supervisor_links")
+    supervisor = models.ForeignKey(User, on_delete=models.CASCADE, related_name="student_links")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("student", "supervisor")]
+        ordering = ["supervisor__username"]
+
+    def __str__(self):
+        return f"{self.supervisor.username} supervises {self.student.username}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.student_id and self.student_id == self.supervisor_id:
+            raise ValidationError("You cannot add yourself as a supervisor.")
+
+
+class ReviewComment(models.Model):
+    review = models.ForeignKey(Review, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="review_comments")
+    study = models.ForeignKey(
+        "Study",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="comments",
+    )
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Comment by {self.author.username} on {self.review}"
+
+
 class DataExtraction(models.Model):
     study = models.OneToOneField(Study, on_delete=models.CASCADE, related_name="extraction")
     sample_size = models.CharField(max_length=100, blank=True)

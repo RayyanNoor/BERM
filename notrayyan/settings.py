@@ -1,4 +1,4 @@
-"""Django settings for the NotRayyan assignment project."""
+"""Django settings for the BERM assignment project."""
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent

@@ -8,9 +8,20 @@
       <p class="mt-2 text-xs text-gray-500">
         Owner {{ review.owner.username }} · Created {{ review.created_at|date:"N j, Y" }}
       </p>
+      {% if supervisor_only %}
+        <p class="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          You are viewing this review as a supervisor. You can read the work and leave comments. The student still screens, extracts, and edits.
+        </p>
+      {% endif %}
     </div>
     {% if is_owner %}
-      <a href="{% url 'reviews:review_edit' review.pk %}" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Edit review</a>
+      <div class="flex items-center gap-2">
+        <a href="{% url 'reviews:review_edit' review.pk %}" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Edit review</a>
+        <form method="post" action="{% url 'reviews:review_delete' review.pk %}" onsubmit="return confirm('Delete this review and all of its studies?');">
+          {% csrf_token %}
+          <button type="submit" class="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700">Delete review</button>
+        </form>
+      </div>
     {% endif %}
   </div>
   <nav class="mt-4 flex flex-wrap gap-1 border-b border-gray-200">
@@ -19,5 +30,6 @@
     <a href="{% url 'reviews:extraction' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'extraction' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Data Extraction</a>
     <a href="{% url 'reviews:summary' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'summary' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Summary</a>
     <a href="{% url 'reviews:members' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'members' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Members</a>
+    <a href="{% url 'reviews:comments' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'comments' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Comments{% if comment_count %} ({{ comment_count }}){% endif %}</a>
   </nav>
 </div>

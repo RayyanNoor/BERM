@@ -1,0 +1,62 @@
+{% extends "reviews/base.html" %}
+{% block title %}BERM{% endblock %}
+{% block page %}
+<div class="flex min-h-screen flex-col">
+  <div class="berm-hero relative flex-1 overflow-hidden">
+    <header class="relative z-10 px-4 pt-5">
+      <div class="berm-nav mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-full px-3 py-2 pl-4">
+        <a href="{% url 'reviews:dashboard' %}" class="berm-brand flex items-center gap-2 text-sm font-semibold">
+          {% include "reviews/_logo.html" %}
+          BERM
+        </a>
+        <div class="flex items-center gap-2">
+          {% include "reviews/_theme_toggle.html" %}
+          <a href="{% url 'register' %}" class="berm-btn berm-btn-light">Get started</a>
+          <a href="{% url 'login' %}" class="berm-btn berm-btn-primary">Log in</a>
+        </div>
+      </div>
+    </header>
+
+    <section class="relative z-10 mx-auto max-w-4xl px-4 pb-24 pt-16 text-center">
+      <div class="relative mx-auto mb-10 h-56 max-w-xl">
+        <div class="berm-ghost absolute left-8 top-8 h-24 w-28 rounded-2xl"></div>
+        <div class="berm-ghost absolute right-10 top-6 h-24 w-28 rounded-2xl"></div>
+        <div class="absolute left-1/2 top-4 -translate-x-1/2">
+          <svg viewBox="0 0 220 180" class="h-52 w-64">
+            <circle class="berm-stroke" cx="92" cy="78" r="52" fill="none" stroke="#efeaff" stroke-width="8"></circle>
+            <path class="berm-stroke" d="M132 116 L176 162" stroke="#efeaff" stroke-width="10" stroke-linecap="round"></path>
+            <path d="M70 78 h44 M78 66 h28 M78 90 h20" stroke="#8b6cff" stroke-width="4" stroke-linecap="round"></path>
+          </svg>
+        </div>
+        <div class="berm-chip absolute left-6 top-2 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs shadow-lg">
+          <span class="inline-block h-2 w-2 rounded-full bg-violet-400"></span>
+          Focused screening
+        </div>
+        <div class="berm-chip absolute bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full px-3 py-1.5 text-xs shadow-lg">
+          <span class="inline-block h-2 w-2 rounded-full bg-violet-400"></span>
+          Clear decisions
+        </div>
+      </div>
+
+      <h1 class="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+        Precision literature review<br>for a student research team
+      </h1>
+      <p class="berm-lead mx-auto mt-5 max-w-2xl text-base text-slate-400 sm:text-lg">
+        BERM keeps criteria, screening decisions, extracted findings, and supervisor comments in one review.
+      </p>
+      <a href="{% url 'register' %}" class="berm-btn berm-btn-primary mt-8 px-6 py-3 text-base">Get started</a>
+    </section>
+  </div>
+  {% include "reviews/_footer.html" %}
+</div>
+<style>
+  .berm-hero {
+    background-color: #070b1c;
+    background-image:
+      linear-gradient(rgba(130, 150, 255, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(130, 150, 255, 0.07) 1px, transparent 1px),
+      radial-gradient(circle at 50% 30%, rgba(109, 77, 255, 0.22), transparent 42%);
+    background-size: 72px 72px, 72px 72px, auto;
+  }
+</style>
+{% endblock %}
