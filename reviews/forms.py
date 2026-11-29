@@ -1,5 +1,6 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 
 from .models import DataExtraction, Review, Study
@@ -31,9 +32,12 @@ def clean_optional_year(value):
         text = str(value).strip()
         if text == "":
             return None
-        if not text.isdigit():
-            raise ValidationError(f"'{text}' is not a valid year.")
-        year = int(text)
+        if not text.isdecimal():
+            raise ValidationError("Enter a valid year.")
+        try:
+            year = int(text)
+        except ValueError as exc:
+            raise ValidationError("Enter a year between 1000 and 2100.") from exc
     if year < 1000 or year > 2100:
         raise ValidationError("Enter a year between 1000 and 2100.")
     return year
@@ -111,9 +115,30 @@ class LoginForm(AuthenticationForm):
         style_form(self)
 
 
+class RegistrationForm(UserCreationForm):
+    email = forms.EmailField(
+        max_length=User._meta.get_field("email").max_length,
+        required=False,
+        help_text="Optional. Review owners can use this address to find your account.",
+    )
+
+    class Meta(UserCreationForm.Meta):
+        fields = ("username", "email")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style_form(self)
+
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        if email and User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("An account already uses this email address.")
+        return email
+
+
 class MemberForm(StyledForm):
     identifier = forms.CharField(
         label="Username or email",
-        max_length=150,
+        max_length=User._meta.get_field("email").max_length,
         widget=forms.TextInput(attrs={"placeholder": "username or email"}),
     )

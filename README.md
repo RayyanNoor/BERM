@@ -2,7 +2,7 @@
 
 A small systematic-literature-review tool for a university assignment. It follows the Rayyan workflow (review, import, screen, extract, summarise) with a simple Django implementation.
 
-Tested with Python 3.12 and Django 5.2. Use Python 3.11 or newer. The `python` command on some machines is still 3.10, so the steps below create a 3.12 virtual environment.
+Use Python 3.11 or newer and Django 5.2. The steps below use Python 3.12. If your Python is installed without the Windows launcher, use `python -m venv .venv`.
 
 Styling loads from the Tailwind CDN, so the browser needs internet access for the page to look styled.
 
@@ -50,11 +50,16 @@ Running `seed_demo` again resets that password and does not duplicate the sample
 | `/reviews/new/` | Create a review |
 | `/reviews/<id>/` | Studies tab |
 | `/reviews/<id>/edit/` | Edit review (owner) |
+| `/reviews/<id>/delete/` | Delete review (owner, POST) |
+| `/reviews/<id>/studies/add/` | Add a study manually |
+| `/reviews/<id>/studies/import/` | Import studies from pasted CSV |
+| `/reviews/<id>/studies/<study_id>/delete/` | Delete study (owner, POST) |
 | `/reviews/<id>/screening/` | Include / exclude / maybe |
 | `/reviews/<id>/extraction/` | Included studies |
 | `/reviews/<id>/extraction/<study_id>/` | Extraction form |
 | `/reviews/<id>/summary/` | Counts and extracted data |
 | `/reviews/<id>/members/` | Add or remove members (owner) |
+| `/reviews/<id>/members/<membership_id>/remove/` | Remove member (owner, POST) |
 
 ## Feature checklist
 
@@ -74,7 +79,7 @@ Running `seed_demo` again resets that password and does not duplicate the sample
 
 ## CSV import
 
-One study per line. A header row is optional. If a field contains a comma, wrap it in double quotes:
+Use one CSV record per study. A header row is optional. Wrap fields that contain commas or line breaks in double quotes. If a record is invalid, the import saves zero studies.
 
 ```text
 title,authors,year,abstract,source
@@ -87,5 +92,7 @@ title,authors,year,abstract,source
 - The review owner can edit and delete the review, delete studies, and add or remove members.
 - A member can view the review, add and import studies, screen, and save extractions.
 - Anyone else who is logged in receives 403 on that review.
+
+People can optionally supply an email when they register. Owners can look up an existing account by username or by its saved email. For accounts with a shared email, use the exact username.
 
 Notes typed on the extraction form are stored on the study. Sample size is text so values like `n=320` are allowed.

@@ -3,7 +3,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from reviews.models import DataExtraction, Review, Study
+from reviews.models import DataExtraction, Review, ReviewMember, Study
 
 
 class WorkflowTests(TestCase):
@@ -135,6 +135,19 @@ class WorkflowTests(TestCase):
         quoted.refresh_from_db()
         self.assertEqual(quoted.notes, "Check later")
 
+        revised = self.client.post(
+            reverse("reviews:extraction_form", args=[self.review.pk, quoted.pk]),
+            {"sample_size": "n=45", "methodology": "Pilot", "notes": "Verified"},
+        )
+        self.assertRedirects(
+            revised, reverse("reviews:extraction_form", args=[self.review.pk, quoted.pk])
+        )
+        extraction.refresh_from_db()
+        quoted.refresh_from_db()
+        self.assertEqual(extraction.sample_size, "n=45")
+        self.assertEqual(extraction.key_findings, "")
+        self.assertEqual(quoted.notes, "Verified")
+
     def test_access_control(self):
         outsider = User.objects.create_user("outsider", "out@example.com", "pass-word-123")
         self.client.logout()
@@ -177,3 +190,64 @@ class WorkflowTests(TestCase):
         self.client.logout()
         anonymous = self.client.get(reverse("reviews:dashboard"))
         self.assertRedirects(anonymous, f"{reverse('login')}?next=/")
+
+    def test_register_and_add_member_by_email(self):
+        self.client.logout()
+        register_url = reverse("register")
+        registration = {
+            "username": "reader",
+            "email": "reader@example.com",
+            "password1": "a-long-unique-password",
+            "password2": "a-long-unique-password",
+        }
+        response = self.client.post(register_url, registration)
+        self.assertRedirects(response, reverse("reviews:dashboard"))
+        reader = User.objects.get(username="reader", email="reader@example.com")
+
+        self.client.logout()
+        response = self.client.post(
+            register_url, {**registration, "username": "other", "email": "READER@example.com"}
+        )
+        self.assertFormError(response.context["form"], "email", "An account already uses this email address.")
+
+        self.client.force_login(self.review.owner)
+        members_url = reverse("reviews:members", args=[self.review.pk])
+        response = self.client.post(members_url, {"identifier": "READER@example.com"})
+        self.assertRedirects(response, members_url)
+        membership = self.review.memberships.get(user=reader)
+        self.assertEqual(membership.role, ReviewMember.Role.SCREENER)
+        self.assertRedirects(
+            self.client.post(reverse("reviews:member_remove", args=[self.review.pk, membership.pk])),
+            members_url,
+        )
+        self.client.force_login(reader)
+        self.assertEqual(self.client.get(members_url).status_code, 403)
+
+    def test_shared_email_requires_exact_username(self):
+        for username in ("first", "second"):
+            User.objects.create_user(username, "shared@example.com")
+        response = self.client.post(
+            reverse("reviews:members", args=[self.review.pk]),
+            {"identifier": "shared@example.com"},
+        )
+        self.assertFormError(
+            response.context["form"], "identifier", "More than one account matches. Enter the exact username."
+        )
+        self.assertEqual(self.review.memberships.count(), 1)
+
+    def test_csv_errors_reject_entire_import(self):
+        import_url = reverse("reviews:study_import", args=[self.review.pk])
+        valid_record = 'Valid paper,Author,2020,"Two\nlines",journal\n'
+        for invalid_record, error in (
+            ('"Unclosed', "invalid CSV"),
+            ("Bad year,,²", "Enter a valid year."),
+            ("Bad year,," + "9" * 5000, "Enter a year between 1000 and 2100."),
+        ):
+            with self.subTest(error=error):
+                response = self.client.post(import_url, {"csv_text": valid_record + invalid_record})
+                self.assertContains(response, f"Line 3: {error}")
+                self.assertEqual(self.review.studies.count(), 5)
+        response = self.client.post(import_url, {"csv_text": "\ufeff" + valid_record + "Title"})
+        self.assertRedirects(response, reverse("reviews:review_detail", args=[self.review.pk]))
+        self.assertEqual(self.review.studies.get(title="Valid paper").abstract, "Two\nlines")
+        self.assertTrue(self.review.studies.filter(title="Title").exists())

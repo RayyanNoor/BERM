@@ -4,7 +4,6 @@ import io
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -16,12 +15,12 @@ from django.views.decorators.http import require_POST
 from .forms import (
     ExtractionForm,
     MemberForm,
+    RegistrationForm,
     ReviewForm,
     ScreeningForm,
     StudyForm,
     StudyImportForm,
     clean_optional_year,
-    style_form,
 )
 from .models import DataExtraction, Review, ReviewMember, Study
 
@@ -100,18 +99,25 @@ def parse_study_csv(text):
     """Turn pasted CSV into study field dicts. Returns (rows, error messages)."""
     rows = []
     errors = []
-    reader = csv.reader(io.StringIO(text))
+    reader = csv.reader(io.StringIO(text.lstrip("\ufeff"), newline=""), strict=True)
+    columns = ["title", "authors", "year", "abstract", "source"]
     checked_header = False
-    for line_no, row in enumerate(reader, start=1):
+    while True:
+        line_no = reader.line_num + 1
+        try:
+            row = next(reader, None)
+        except csv.Error as exc:
+            errors.append(f"Line {line_no}: invalid CSV ({exc}).")
+            break
+        if row is None:
+            break
         if not row or not any(cell.strip() for cell in row):
             continue
         cells = [cell.strip() for cell in row]
         if not checked_header:
             checked_header = True
-            second = cells[1].lower() if len(cells) > 1 else ""
-            if cells[0].lstrip("\ufeff").lower() == "title" and second in {"", "authors"}:
+            if len(cells) >= 2 and [cell.lower() for cell in cells] == columns[: len(cells)]:
                 continue
-        cells[0] = cells[0].lstrip("\ufeff")
         if len(cells) > 5:
             errors.append(
                 f"Line {line_no}: expected at most 5 columns (quote fields that contain commas)."
@@ -141,18 +147,26 @@ def parse_study_csv(text):
 
 
 def find_user(identifier):
-    ident = identifier.strip()
-    user = User.objects.filter(username__iexact=ident).first()
-    if user is None:
-        user = User.objects.filter(email__iexact=ident).first()
-    return user
+    try:
+        return User.objects.get(username=identifier)
+    except User.DoesNotExist:
+        pass
+    for lookup in ({"username__iexact": identifier}, {"email__iexact": identifier}):
+        try:
+            return User.objects.get(**lookup)
+        except User.DoesNotExist:
+            continue
+        except User.MultipleObjectsReturned as exc:
+            raise ValidationError(
+                "More than one account matches. Enter the exact username."
+            ) from exc
+    raise ValidationError("No user with that username or email.")
 
 
 def register(request):
     if request.user.is_authenticated:
         return redirect("reviews:dashboard")
-    form = UserCreationForm(request.POST or None)
-    style_form(form)
+    form = RegistrationForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
@@ -190,8 +204,9 @@ def review_create(request):
     if request.method == "POST" and form.is_valid():
         review = form.save(commit=False)
         review.owner = request.user
-        review.save()
-        ensure_owner_membership(review)
+        with transaction.atomic():
+            review.save()
+            ensure_owner_membership(review)
         messages.success(request, "Review created.")
         return redirect("reviews:review_detail", pk=review.pk)
     return render(request, "reviews/review_form.html", {"form": form, "is_edit": False})
@@ -403,12 +418,22 @@ def extraction_edit(request, pk, study_pk):
     if request.method == "POST":
         form = ExtractionForm(request.POST, instance=extraction)
         if form.is_valid():
-            saved = form.save(commit=False)
-            saved.study = study
-            saved.extracted_by = request.user
-            saved.save()
-            study.notes = form.cleaned_data["notes"]
-            study.save(update_fields=["notes"])
+            with transaction.atomic():
+                updated = Study.objects.filter(
+                    pk=study.pk, status=Study.Status.INCLUDED
+                ).update(notes=form.cleaned_data["notes"])
+                if not updated:
+                    messages.error(request, "This study is no longer included.")
+                    return redirect("reviews:extraction", pk=review.pk)
+                DataExtraction.objects.update_or_create(
+                    study=study,
+                    defaults={
+                        "sample_size": form.cleaned_data["sample_size"],
+                        "methodology": form.cleaned_data["methodology"],
+                        "key_findings": form.cleaned_data["key_findings"],
+                        "extracted_by": request.user,
+                    },
+                )
             messages.success(request, "Extraction saved.")
             return redirect("reviews:extraction_form", pk=review.pk, study_pk=study.pk)
     else:
@@ -430,25 +455,25 @@ def summary(request, pk):
 @login_required
 def members(request, pk):
     review = get_review_for_member(request.user, pk)
+    if request.method == "POST":
+        require_owner(request.user, review)
     ensure_owner_membership(review)
     form = MemberForm()
     if request.method == "POST":
-        require_owner(request.user, review)
         form = MemberForm(request.POST)
         if form.is_valid():
-            user = find_user(form.cleaned_data["identifier"])
-            if user is None:
-                form.add_error("identifier", "No user with that username or email.")
-            elif user.id == review.owner_id or review.memberships.filter(user=user).exists():
-                form.add_error("identifier", "That user is already a member of this review.")
+            try:
+                user = find_user(form.cleaned_data["identifier"])
+            except ValidationError as exc:
+                form.add_error("identifier", exc)
             else:
-                ReviewMember.objects.create(
-                    review=review,
-                    user=user,
-                    role=ReviewMember.Role.SCREENER,
-                )
-                messages.success(request, f"Added {user.username}.")
-                return redirect("reviews:members", pk=review.pk)
+                created = False
+                if user.pk != review.owner_id:
+                    _, created = review.memberships.get_or_create(user=user)
+                if created:
+                    messages.success(request, f"Added {user.username}.")
+                    return redirect("reviews:members", pk=review.pk)
+                form.add_error("identifier", "That user is already a member of this review.")
     context = review_context(request.user, review, "members")
     context["form"] = form
     context["memberships"] = review.memberships.select_related("user")
