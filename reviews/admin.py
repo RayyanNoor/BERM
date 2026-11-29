@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import DataExtraction, Review, ReviewMember, Study
+from .models import DataExtraction, Review, ReviewComment, ReviewMember, Study, Supervision
 
 
 @admin.register(Review)
@@ -25,3 +25,15 @@ class StudyAdmin(admin.ModelAdmin):
 @admin.register(DataExtraction)
 class DataExtractionAdmin(admin.ModelAdmin):
     list_display = ("study", "sample_size", "extracted_by", "updated_at")
+
+
+@admin.register(Supervision)
+class SupervisionAdmin(admin.ModelAdmin):
+    list_display = ("student", "supervisor", "created_at")
+    search_fields = ("student__username", "supervisor__username")
+
+
+@admin.register(ReviewComment)
+class ReviewCommentAdmin(admin.ModelAdmin):
+    list_display = ("review", "author", "study", "created_at")
+    search_fields = ("body", "author__username", "review__title")

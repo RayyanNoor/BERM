@@ -1,9 +1,9 @@
 {% extends "reviews/base.html" %}
-{% block title %}Add study · NotRayyan{% endblock %}
+{% block title %}{% if is_edit %}Edit study{% else %}Add study{% endif %} · BERM{% endblock %}
 {% block content %}
   {% include "reviews/_review_header.html" %}
   <div class="mx-auto max-w-2xl rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-    <h2 class="text-lg font-semibold">Add study</h2>
+    <h2 class="text-lg font-semibold">{% if is_edit %}Edit study{% else %}Add study{% endif %}</h2>
     <form method="post" class="mt-4">
       {% csrf_token %}
       {% include "reviews/_form_fields.html" %}

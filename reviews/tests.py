@@ -15,8 +15,8 @@ class WorkflowTests(TestCase):
     def test_seed_and_pages(self):
         response = self.client.get(reverse("reviews:dashboard"))
         self.assertContains(response, "Screen time and adolescent sleep")
-        self.assertContains(response, "5 studies")
-        self.assertContains(response, "4 screened")
+        self.assertContains(response, "4 of 5 screened")
+        self.assertContains(response, "2 included")
 
         detail = self.client.get(reverse("reviews:review_detail", args=[self.review.pk]))
         self.assertContains(detail, "Evening smartphone use")
@@ -179,6 +179,12 @@ class WorkflowTests(TestCase):
         self.assertEqual(cannot_delete.status_code, 403)
         self.assertTrue(Study.objects.filter(pk=study.pk).exists())
 
+        cannot_remove_review = self.client.post(
+            reverse("reviews:review_delete", args=[self.review.pk])
+        )
+        self.assertEqual(cannot_remove_review.status_code, 403)
+        self.assertTrue(Review.objects.filter(pk=self.review.pk).exists())
+
         cannot_edit = self.client.post(
             reverse("reviews:review_edit", args=[self.review.pk]),
             {"title": "Hijacked", "description": "", "inclusion_criteria": "", "exclusion_criteria": ""},
@@ -189,7 +195,9 @@ class WorkflowTests(TestCase):
 
         self.client.logout()
         anonymous = self.client.get(reverse("reviews:dashboard"))
-        self.assertRedirects(anonymous, f"{reverse('login')}?next=/")
+        self.assertContains(anonymous, "BERM")
+        private = self.client.get(reverse("reviews:review_detail", args=[self.review.pk]))
+        self.assertRedirects(private, f"{reverse('login')}?next=/reviews/{self.review.pk}/")
 
     def test_register_and_add_member_by_email(self):
         self.client.logout()
@@ -251,3 +259,89 @@ class WorkflowTests(TestCase):
         self.assertRedirects(response, reverse("reviews:review_detail", args=[self.review.pk]))
         self.assertEqual(self.review.studies.get(title="Valid paper").abstract, "Two\nlines")
         self.assertTrue(self.review.studies.filter(title="Title").exists())
+
+    def test_supervisor_can_read_and_comment_only(self):
+        from reviews.models import ReviewComment, Supervision
+
+        self.client.logout()
+        self.client.login(username="supervisor", password="super12345")
+        home = self.client.get(reverse("reviews:dashboard"))
+        self.assertContains(home, "Students you supervise")
+        self.assertContains(home, "demo")
+        self.assertContains(home, "Screen time and adolescent sleep")
+
+        detail = self.client.get(reverse("reviews:review_detail", args=[self.review.pk]))
+        self.assertContains(detail, "viewing this review as a supervisor")
+        self.assertNotContains(detail, "Add study")
+
+        blocked = self.client.post(
+            reverse("reviews:screening", args=[self.review.pk]),
+            {"study_id": self.review.studies.first().pk, "action": "included", "exclusion_reason": ""},
+        )
+        self.assertEqual(blocked.status_code, 403)
+
+        blocked_add = self.client.get(reverse("reviews:study_add", args=[self.review.pk]))
+        self.assertEqual(blocked_add.status_code, 403)
+
+        blocked_edit = self.client.get(
+            reverse("reviews:study_edit", args=[self.review.pk, self.review.studies.first().pk])
+        )
+        self.assertEqual(blocked_edit.status_code, 403)
+
+        blocked_delete = self.client.post(reverse("reviews:review_delete", args=[self.review.pk]))
+        self.assertEqual(blocked_delete.status_code, 403)
+        self.assertTrue(Review.objects.filter(pk=self.review.pk).exists())
+
+        commented = self.client.post(
+            reverse("reviews:comment_create", args=[self.review.pk]),
+            {"body": "Narrow the maybe study before you include it.", "study": ""},
+        )
+        self.assertRedirects(commented, reverse("reviews:comments", args=[self.review.pk]))
+        self.assertTrue(
+            ReviewComment.objects.filter(review=self.review, body__startswith="Narrow the maybe").exists()
+        )
+
+        self.client.logout()
+        self.client.login(username="demo", password="demo12345")
+        visible = self.client.get(reverse("reviews:comments", args=[self.review.pk]))
+        self.assertContains(visible, "Narrow the maybe study")
+
+        link = Supervision.objects.get(student__username="demo", supervisor__username="supervisor")
+        removed = self.client.post(reverse("reviews:supervisor_remove", args=[link.pk]))
+        self.assertRedirects(removed, reverse("reviews:supervisors"))
+
+        self.client.logout()
+        self.client.login(username="supervisor", password="super12345")
+        denied = self.client.get(reverse("reviews:review_detail", args=[self.review.pk]))
+        self.assertEqual(denied.status_code, 403)
+
+        self.client.logout()
+        self.client.login(username="demo", password="demo12345")
+        own = self.client.post(reverse("reviews:supervisors"), {"identifier": "demo"})
+        self.assertEqual(own.status_code, 200)
+        self.assertContains(own, "cannot add yourself")
+
+    def test_owner_deletes_review_and_student_can_edit_study(self):
+        home = self.client.get(reverse("reviews:dashboard"))
+        self.assertContains(home, reverse("reviews:review_delete", args=[self.review.pk]))
+
+        study = self.review.studies.get(status=Study.Status.PENDING)
+        edited = self.client.post(
+            reverse("reviews:study_edit", args=[self.review.pk, study.pk]),
+            {
+                "title": "Evening smartphone use, corrected",
+                "authors": "Hale L",
+                "year": "2018",
+                "abstract": study.abstract,
+                "source": study.source,
+            },
+        )
+        self.assertRedirects(edited, reverse("reviews:review_detail", args=[self.review.pk]))
+        study.refresh_from_db()
+        self.assertEqual(study.title, "Evening smartphone use, corrected")
+        self.assertEqual(study.status, Study.Status.PENDING)
+
+        extra = Review.objects.create(title="Throwaway review", owner=self.review.owner)
+        removed = self.client.post(reverse("reviews:review_delete", args=[extra.pk]))
+        self.assertRedirects(removed, reverse("reviews:dashboard"))
+        self.assertFalse(Review.objects.filter(pk=extra.pk).exists())

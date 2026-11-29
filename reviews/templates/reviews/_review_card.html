@@ -1,0 +1,23 @@
+<article class="review-card">
+  <a href="{% url 'reviews:review_detail' row.review.pk %}" class="block">
+    <div class="flex items-start justify-between gap-3">
+      <h2 class="line-clamp-2 text-[15px] font-semibold leading-snug text-gray-900">{{ row.review.title }}</h2>
+      <span class="review-role {% if row.role == 'Owner' %}review-role-owner{% else %}review-role-screener{% endif %}">{{ row.role }}</span>
+    </div>
+    <p class="mt-1.5 line-clamp-2 min-h-10 text-xs leading-5 text-gray-600">{{ row.review.description|default:"No description yet." }}</p>
+    <div class="review-meter mt-3" aria-hidden="true">
+      {% if row.total %}
+        <span class="review-seg review-seg-in" style="width: {% widthratio row.included row.total 100 %}%"></span>
+        <span class="review-seg review-seg-ex" style="width: {% widthratio row.excluded row.total 100 %}%"></span>
+        <span class="review-seg review-seg-maybe" style="width: {% widthratio row.maybe row.total 100 %}%"></span>
+      {% endif %}
+    </div>
+    <p class="mt-2.5 text-xs text-gray-500">{{ row.screened }} of {{ row.total }} screened · {{ row.included }} included</p>
+  </a>
+  {% if show_delete and row.role == "Owner" %}
+    <form method="post" action="{% url 'reviews:review_delete' row.review.pk %}" class="mt-2" onsubmit="return confirm('Delete this review and all of its studies?');">
+      {% csrf_token %}
+      <button type="submit" class="text-xs font-medium text-red-600 hover:underline">Delete</button>
+    </form>
+  {% endif %}
+</article>
