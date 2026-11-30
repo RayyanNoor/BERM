@@ -158,7 +158,7 @@ def included_rows(review):
 
 
 def parse_study_csv(text):
-    """Turn pasted CSV into study field dicts. Returns (rows, error messages)."""
+    """Turn CSV text into study field dicts. Returns (rows, error messages)."""
     rows = []
     errors = []
     reader = csv.reader(io.StringIO(text.lstrip("\ufeff"), newline=""), strict=True)
@@ -173,19 +173,17 @@ def parse_study_csv(text):
             break
         if row is None:
             break
-        if not row or not any(cell.strip() for cell in row):
+        if not row or (len(row) == 1 and not row[0].strip()):
             continue
         cells = [cell.strip() for cell in row]
         if not checked_header:
             checked_header = True
-            if len(cells) >= 2 and [cell.lower() for cell in cells] == columns[: len(cells)]:
-                continue
-        if len(cells) > 5:
-            errors.append(
-                f"Line {line_no}: expected at most 5 columns (quote fields that contain commas)."
-            )
+            if [cell.lower() for cell in cells] != columns:
+                return [], [f"Line {line_no}: expected CSV header: {','.join(columns)}."]
             continue
-        cells.extend([""] * (5 - len(cells)))
+        if len(cells) != len(columns):
+            errors.append(f"Line {line_no}: expected exactly 5 columns.")
+            continue
         title, authors, year_raw, abstract, source = cells
         if not title:
             errors.append(f"Line {line_no}: title is required.")
@@ -394,9 +392,9 @@ def study_edit(request, pk, study_pk):
 def study_import(request, pk):
     review = get_review_for_member(request.user, pk)
     require_contributor(request.user, review)
-    form = StudyImportForm(request.POST or None)
+    form = StudyImportForm(request.POST, request.FILES) if request.method == "POST" else StudyImportForm()
     if request.method == "POST" and form.is_valid():
-        parsed, errors = parse_study_csv(form.cleaned_data["csv_text"])
+        parsed, errors = parse_study_csv(form.cleaned_data["csv_file"])
         if not errors:
             for payload in parsed:
                 study = Study(
@@ -446,6 +444,24 @@ def study_delete(request, pk, study_pk):
     study = get_object_or_404(Study, pk=study_pk, review=review)
     study.delete()
     messages.success(request, "Study deleted.")
+    return redirect("reviews:review_detail", pk=review.pk)
+
+
+@login_required
+@require_POST
+def study_bulk_delete(request, pk):
+    review = get_review_for_member(request.user, pk)
+    require_owner(request.user, review)
+    selected = request.POST.get("study_ids", "")
+    if not selected:
+        messages.error(request, "Select at least one study to delete.")
+        return redirect("reviews:review_detail", pk=review.pk)
+    ids = selected.split(",")
+    if any(not value.isascii() or not value.isdecimal() or len(value) > 19 for value in ids):
+        messages.error(request, "Invalid study selection.")
+        return redirect("reviews:review_detail", pk=review.pk)
+    _, deleted = review.studies.filter(pk__in=ids).delete()
+    messages.success(request, f"Studies deleted: {deleted.get(Study._meta.label, 0)}.")
     return redirect("reviews:review_detail", pk=review.pk)
 
 
@@ -581,7 +597,21 @@ def summary(request, pk):
     review = get_review_for_member(request.user, pk)
     context = review_context(request.user, review, "summary")
     context["counts"] = status_counts(review)
-    context["rows"] = included_rows(review)
+    selected = request.GET.get("status", "total")
+    if selected not in Study.Status.values:
+        selected = "total"
+
+    studies = review.studies.order_by("id")
+    if selected != "total":
+        studies = studies.filter(status=selected)
+    included = {
+        row["study"].pk: row
+        for row in included_rows(review)
+    } if selected in ("total", Study.Status.INCLUDED) else {}
+    context["rows"] = [included.get(study.pk, {"study": study}) for study in studies]
+    context["selected"] = selected
+    context["heading"] = "All studies" if selected == "total" else f"{Study.Status(selected).label} studies"
+    context["show_extraction"] = selected in ("total", Study.Status.INCLUDED)
     return render(request, "reviews/summary.html", context)
 
 

@@ -18,17 +18,30 @@
     <h2 class="text-lg font-semibold">Studies</h2>
     {% if can_contribute %}
       <div class="flex gap-2">
-        <a href="{% url 'reviews:study_add' review.pk %}" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Add study</a>
-        <a href="{% url 'reviews:study_import' review.pk %}" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Import CSV</a>
+        <a href="{% url 'reviews:study_add' review.pk %}" class="berm-btn berm-btn-primary">Add study</a>
+        <a href="{% url 'reviews:study_import' review.pk %}" class="berm-btn">Import CSV</a>
       </div>
     {% endif %}
   </div>
 
   {% if studies %}
+    {% if is_owner %}
+      <form id="bulk-study-delete" method="post" action="{% url 'reviews:study_bulk_delete' review.pk %}" class="mb-3 flex items-center gap-3">
+        {% csrf_token %}
+        <input type="hidden" name="study_ids">
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" id="select-all-studies" disabled>
+          Select all
+        </label>
+        <button type="submit" class="berm-btn berm-btn-danger" disabled>Delete selected</button>
+        <span id="selected-study-count" class="text-sm text-gray-600" aria-live="polite"></span>
+      </form>
+    {% endif %}
     <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
       <table class="w-full min-w-[960px] text-left text-sm">
         <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
           <tr>
+            {% if is_owner %}<th scope="col" class="px-4 py-2 font-medium">Select</th>{% endif %}
             <th class="w-[36%] px-4 py-2 font-medium">Title</th>
             <th class="px-4 py-2 font-medium">Authors</th>
             <th class="px-4 py-2 font-medium">Year</th>
@@ -40,6 +53,11 @@
         <tbody class="divide-y divide-gray-100">
           {% for study in studies %}
             <tr>
+              {% if is_owner %}
+                <td class="px-4 py-3">
+                  <input type="checkbox" data-study-id="{{ study.pk }}" aria-label="Select {{ study.title }}" disabled>
+                </td>
+              {% endif %}
               <td class="px-4 py-3 font-medium text-gray-900">
                 {{ study.title }}
                 {% if study.status == "excluded" and study.exclusion_reason %}
@@ -52,14 +70,14 @@
               <td class="px-4 py-3 text-gray-700">{% include "reviews/_source.html" %}</td>
               <td class="px-4 py-3 text-right">
                 <div class="flex items-center justify-end gap-3">
-                  <a href="{% url 'reviews:screening' review.pk %}?study={{ study.pk }}" class="text-sm text-indigo-600 hover:underline">Screen</a>
+                  <a href="{% url 'reviews:screening' review.pk %}?study={{ study.pk }}" class="berm-btn berm-btn-compact">Screen</a>
                   {% if can_contribute %}
-                    <a href="{% url 'reviews:study_edit' review.pk study.pk %}" class="text-sm text-indigo-600 hover:underline">Edit</a>
+                    <a href="{% url 'reviews:study_edit' review.pk study.pk %}" class="berm-btn berm-btn-compact">Edit</a>
                   {% endif %}
                   {% if is_owner %}
-                    <form method="post" action="{% url 'reviews:study_delete' review.pk study.pk %}" onsubmit="return confirm('Delete this study?');">
+                    <form method="post" action="{% url 'reviews:study_delete' review.pk study.pk %}" data-delete-confirm="Delete this study?">
                       {% csrf_token %}
-                      <button type="submit" class="text-sm text-red-600 hover:underline">Delete</button>
+                      <button type="submit" class="berm-btn berm-btn-danger berm-btn-compact">Delete</button>
                     </form>
                   {% endif %}
                 </div>
@@ -69,9 +87,49 @@
         </tbody>
       </table>
     </div>
+    {% if is_owner %}
+      <script>
+        (() => {
+          const form = document.getElementById("bulk-study-delete");
+          const selectAll = document.getElementById("select-all-studies");
+          const checkboxes = Array.from(document.querySelectorAll("[data-study-id]"));
+          const submit = form.querySelector("button");
+          const count = document.getElementById("selected-study-count");
+          const selected = () => checkboxes.filter(checkbox => checkbox.checked);
+
+          function updateSelection() {
+            const total = selected().length;
+            selectAll.checked = total === checkboxes.length;
+            selectAll.indeterminate = total > 0 && !selectAll.checked;
+            submit.disabled = total === 0;
+            count.textContent = total ? total + " selected" : "";
+          }
+
+          selectAll.disabled = false;
+          checkboxes.forEach(checkbox => {
+            checkbox.disabled = false;
+            checkbox.addEventListener("change", updateSelection);
+          });
+          selectAll.addEventListener("change", () => {
+            checkboxes.forEach(checkbox => { checkbox.checked = selectAll.checked; });
+            updateSelection();
+          });
+          form.addEventListener("submit", event => {
+            const studies = selected();
+            if (!studies.length) {
+              event.preventDefault();
+              return;
+            }
+            form.dataset.deleteConfirm = "Delete " + studies.length + " selected studies?";
+            form.elements.study_ids.value = studies.map(checkbox => checkbox.dataset.studyId).join(",");
+          });
+          updateSelection();
+        })();
+      </script>
+    {% endif %}
   {% else %}
     <div class="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600">
-      No studies yet. Add one manually or paste a CSV.
+      No studies yet. Add one manually or upload a CSV file.
     </div>
   {% endif %}
 {% endblock %}

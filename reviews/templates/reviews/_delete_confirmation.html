@@ -1,0 +1,33 @@
+<dialog class="delete-dialog" id="delete-confirmation" aria-labelledby="delete-confirmation-title" aria-describedby="delete-confirmation-message">
+  <form method="dialog">
+    <h2 id="delete-confirmation-title" class="text-lg font-semibold">Confirm deletion</h2>
+    <p id="delete-confirmation-message" class="mt-2 text-sm"></p>
+    <div class="mt-4 flex justify-end gap-2">
+      <button class="berm-btn" value="cancel" autofocus>Cancel</button>
+      <button class="berm-btn berm-btn-danger" value="delete">Delete permanently</button>
+    </div>
+  </form>
+</dialog>
+<script>
+  (() => {
+    const dialog = document.getElementById("delete-confirmation");
+    const message = document.getElementById("delete-confirmation-message");
+    let pendingForm;
+
+    document.addEventListener("submit", event => {
+      const form = event.target;
+      if (event.defaultPrevented || !form.dataset.deleteConfirm) return;
+      event.preventDefault();
+      pendingForm = form;
+      message.textContent = form.dataset.deleteConfirm;
+      dialog.returnValue = "cancel";
+      dialog.showModal();
+    });
+
+    dialog.addEventListener("close", () => {
+      const form = pendingForm;
+      pendingForm = null;
+      if (dialog.returnValue === "delete" && form) form.submit();
+    });
+  })();
+</script>

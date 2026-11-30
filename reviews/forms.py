@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 
 from .models import DataExtraction, Review, ReviewComment, Study
 
@@ -80,11 +81,21 @@ class StudyForm(StyledModelForm):
 
 
 class StudyImportForm(StyledForm):
-    csv_text = forms.CharField(
-        label="Paste CSV",
-        widget=forms.Textarea(attrs={"rows": 12, "spellcheck": "false"}),
-        help_text="One study per line: title,authors,year,abstract,source. Wrap a field in quotes if it contains a comma.",
+    csv_file = forms.FileField(
+        label="CSV file",
+        validators=[FileExtensionValidator(["csv"])],
+        widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv"}),
+        help_text="Upload a UTF-8 CSV file up to 5 MB.",
     )
+
+    def clean_csv_file(self):
+        upload = self.cleaned_data["csv_file"]
+        if upload.size > 5 * 1024 * 1024:
+            raise ValidationError("The CSV file must be 5 MB or smaller.")
+        try:
+            return upload.read().decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValidationError("Save the file as UTF-8 CSV and upload it again.") from exc
 
 
 class ScreeningForm(StyledForm):

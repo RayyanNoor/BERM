@@ -22,7 +22,7 @@
                 {% if comment.author_id == user.id or is_owner %}
                   <form method="post" action="{% url 'reviews:comment_delete' review.pk comment.pk %}">
                     {% csrf_token %}
-                    <button type="submit" class="text-xs text-red-600 hover:underline">Delete</button>
+                    <button type="submit" class="berm-btn berm-btn-danger berm-btn-compact">Delete</button>
                   </form>
                 {% endif %}
               </div>
@@ -41,7 +41,7 @@
       <form method="post" action="{% url 'reviews:comment_create' review.pk %}" class="mt-4">
         {% csrf_token %}
         {% include "reviews/_form_fields.html" %}
-        <button type="submit" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Post comment</button>
+        <button type="submit" class="berm-btn berm-btn-primary">Post comment</button>
       </form>
     </section>
   </div>

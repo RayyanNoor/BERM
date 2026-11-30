@@ -4,7 +4,7 @@ A small systematic-literature-review tool for a university assignment. It follow
 
 Use Python 3.11 or newer and Django 5.2. The steps below use Python 3.12. If your Python is installed without the Windows launcher, use `python -m venv .venv`.
 
-Styling loads from the Tailwind CDN, so the browser needs internet access for the page to look styled.
+The app includes its stylesheet. Once Python dependencies are installed, the local demo works without an internet connection.
 
 ## Setup
 
@@ -38,6 +38,13 @@ Then open http://127.0.0.1:8000/ and log in as **demo** / **demo12345**.
 
 Running `seed_demo` again resets that password and does not duplicate the sample studies. To start over, stop the server, delete `db.sqlite3`, then run `migrate` and `seed_demo` again.
 
+## Presentation walkthrough
+
+1. Open the landing page and sign in as **demo** / **demo12345**.
+2. Open **Screen time and adolescent sleep**. Show the imported sample studies, screen the pending smartphone study, and open **Data extraction** to save an included study's details.
+3. Open **Summary** to show the updated counts, then **Comments** to show the seeded supervisor feedback.
+4. Log out and sign in as **supervisor** / **super12345**. Open the same review from the supervisor dashboard and leave a comment.
+
 ## URLs
 
 | URL | What it is |
@@ -53,7 +60,7 @@ Running `seed_demo` again resets that password and does not duplicate the sample
 | `/reviews/<id>/edit/` | Edit review (owner) |
 | `/reviews/<id>/delete/` | Delete a review (owner, POST) |
 | `/reviews/<id>/studies/add/` | Add a study manually |
-| `/reviews/<id>/studies/import/` | Import studies from pasted CSV |
+| `/reviews/<id>/studies/import/` | Import studies from an uploaded CSV file |
 | `/reviews/<id>/studies/<study_id>/delete/` | Delete study (owner, POST) |
 | `/reviews/<id>/studies/<study_id>/edit/` | Correct a study's details |
 | `/reviews/<id>/screening/` | Include / exclude / maybe |
@@ -71,7 +78,7 @@ Running `seed_demo` again resets that password and does not duplicate the sample
 - [x] Create, edit, and delete a review (owner), including inclusion and exclusion criteria
 - [x] Add a study manually, and correct its details later
 - [x] Open any study from the list to screen or change its decision
-- [x] Paste CSV to import studies (`title,authors,year,abstract,source`)
+- [x] Upload a CSV file to import studies (`title,authors,year,abstract,source`)
 - [x] Screen one study at a time: Include, Exclude (reason required), Maybe
 - [x] Progress counter: X of Y screened
 - [x] Data extraction for included studies (sample size, methodology, key findings, notes)
@@ -85,7 +92,7 @@ Running `seed_demo` again resets that password and does not duplicate the sample
 
 ## CSV import
 
-Use one CSV record per study. A header row is optional. Wrap fields that contain commas or line breaks in double quotes. If a record is invalid, the import saves zero studies.
+Save your studies as a UTF-8 `.csv` file (up to 5 MB). In the review, select **Import CSV**, choose the file, and click **Import**. Use one CSV record per study. The header must be `title,authors,year,abstract,source` in that order. Each study must have all five columns and a non-empty title. Leave unknown values blank while keeping their commas. Wrap fields that contain commas or line breaks in double quotes. If a record is invalid, the import saves zero studies.
 
 ```text
 title,authors,year,abstract,source

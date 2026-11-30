@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.core.management import call_command
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
@@ -41,6 +42,15 @@ class WorkflowTests(TestCase):
         self.assertContains(summary, "320")
         self.assertEqual(summary.context["counts"]["included"], 2)
         self.assertEqual(summary.context["counts"]["pending"], 1)
+        self.assertEqual(len(summary.context["rows"]), 5)
+        for status in Study.Status.values:
+            with self.subTest(status=status):
+                filtered = self.client.get(reverse("reviews:summary", args=[self.review.pk]), {"status": status})
+                self.assertContains(filtered, 'href="?status=total"')
+                self.assertEqual(
+                    [row["study"].status for row in filtered.context["rows"]],
+                    [status] * summary.context["counts"][status],
+                )
 
         pending = Study.objects.get(status=Study.Status.PENDING)
         blocked = self.client.get(reverse("reviews:extraction_form", args=[self.review.pk, pending.pk]))
@@ -63,7 +73,7 @@ class WorkflowTests(TestCase):
 
         bad = self.client.post(
             reverse("reviews:study_import", args=[self.review.pk]),
-            {"csv_text": "only,too,many,columns,here,extra\n"},
+            {"csv_file": SimpleUploadedFile("studies.csv", ("only,too,many,columns,here,extra\n").encode("utf-8"))},
         )
         self.assertEqual(bad.status_code, 200)
         self.assertEqual(Study.objects.filter(title="only").count(), 0)
@@ -74,7 +84,7 @@ class WorkflowTests(TestCase):
         )
         imported = self.client.post(
             reverse("reviews:study_import", args=[self.review.pk]),
-            {"csv_text": csv_text},
+            {"csv_file": SimpleUploadedFile("studies.csv", (csv_text).encode("utf-8"))},
         )
         self.assertRedirects(imported, reverse("reviews:review_detail", args=[self.review.pk]))
         quoted = Study.objects.get(title="Quoted title")
@@ -243,19 +253,44 @@ class WorkflowTests(TestCase):
         )
         self.assertEqual(self.review.memberships.count(), 1)
 
+    def test_bulk_delete_is_owner_only_and_scoped_to_review(self):
+        url = reverse("reviews:study_bulk_delete", args=[self.review.pk])
+        selected = list(self.review.studies.order_by("pk")[:2])
+        other = Review.objects.create(owner=self.review.owner, title="Other review")
+        outside = Study.objects.create(review=other, title="Keep this study")
+        payload = {"study_ids": ",".join(str(study.pk) for study in [*selected, outside])}
+
+        self.client.force_login(User.objects.get(username="supervisor"))
+        self.assertEqual(self.client.post(url, payload).status_code, 403)
+        self.assertEqual(self.review.studies.count(), 5)
+
+        self.client.force_login(self.review.owner)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertRedirects(self.client.post(url, payload), reverse("reviews:review_detail", args=[self.review.pk]))
+        self.assertFalse(Study.objects.filter(pk__in=[study.pk for study in selected]).exists())
+        self.assertEqual(self.review.studies.count(), 3)
+        self.assertTrue(Study.objects.filter(pk=outside.pk).exists())
+
     def test_csv_errors_reject_entire_import(self):
         import_url = reverse("reviews:study_import", args=[self.review.pk])
         valid_record = 'Valid paper,Author,2020,"Two\nlines",journal\n'
+        header = "title,authors,year,abstract,source\n"
+        for invalid_file in ("Actual,Detected\npumpkin,banana\n", "value\n70\n", valid_record):
+            upload = SimpleUploadedFile("unrelated.csv", invalid_file.encode("utf-8"))
+            response = self.client.post(import_url, {"csv_file": upload})
+            self.assertContains(response, "Line 1: expected CSV header: title,authors,year,abstract,source.")
+            self.assertEqual(self.review.studies.count(), 5)
         for invalid_record, error in (
+            ("Title", "expected exactly 5 columns."),
             ('"Unclosed', "invalid CSV"),
-            ("Bad year,,²", "Enter a valid year."),
-            ("Bad year,," + "9" * 5000, "Enter a year between 1000 and 2100."),
+            ("Bad year,,²,,", "Enter a valid year."),
+            ("Bad year,," + "9" * 5000 + ",,", "Enter a year between 1000 and 2100."),
         ):
             with self.subTest(error=error):
-                response = self.client.post(import_url, {"csv_text": valid_record + invalid_record})
-                self.assertContains(response, f"Line 3: {error}")
+                response = self.client.post(import_url, {"csv_file": SimpleUploadedFile("studies.csv", (header + valid_record + invalid_record).encode("utf-8"))})
+                self.assertContains(response, f"Line 4: {error}")
                 self.assertEqual(self.review.studies.count(), 5)
-        response = self.client.post(import_url, {"csv_text": "\ufeff" + valid_record + "Title"})
+        response = self.client.post(import_url, {"csv_file": SimpleUploadedFile("studies.csv", ("\ufeff" + header + valid_record + "Title,,,,").encode("utf-8"))})
         self.assertRedirects(response, reverse("reviews:review_detail", args=[self.review.pk]))
         self.assertEqual(self.review.studies.get(title="Valid paper").abstract, "Two\nlines")
         self.assertTrue(self.review.studies.filter(title="Title").exists())

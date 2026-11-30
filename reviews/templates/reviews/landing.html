@@ -4,14 +4,14 @@
 <div class="flex min-h-screen flex-col">
   <div class="berm-hero relative flex-1 overflow-hidden">
     <header class="relative z-10 px-4 pt-5">
-      <div class="berm-nav mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-full px-3 py-2 pl-4">
+      <div class="berm-nav mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-md px-3 py-2 pl-4">
         <a href="{% url 'reviews:dashboard' %}" class="berm-brand flex items-center gap-2 text-sm font-semibold">
           {% include "reviews/_logo.html" %}
           BERM
         </a>
         <div class="flex items-center gap-2">
           {% include "reviews/_theme_toggle.html" %}
-          <a href="{% url 'register' %}" class="berm-btn berm-btn-light">Get started</a>
+          <a href="{% url 'register' %}" class="berm-btn">Get started</a>
           <a href="{% url 'login' %}" class="berm-btn berm-btn-primary">Log in</a>
         </div>
       </div>
@@ -44,7 +44,7 @@
       <p class="berm-lead mx-auto mt-5 max-w-2xl text-base text-slate-400 sm:text-lg">
         BERM keeps criteria, screening decisions, extracted findings, and supervisor comments in one review.
       </p>
-      <a href="{% url 'register' %}" class="berm-btn berm-btn-primary mt-8 px-6 py-3 text-base">Get started</a>
+      <a href="{% url 'register' %}" class="berm-btn berm-btn-primary mt-8">Get started</a>
     </section>
   </div>
   {% include "reviews/_footer.html" %}

@@ -16,10 +16,10 @@
     </div>
     {% if is_owner %}
       <div class="flex items-center gap-2">
-        <a href="{% url 'reviews:review_edit' review.pk %}" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Edit review</a>
-        <form method="post" action="{% url 'reviews:review_delete' review.pk %}" onsubmit="return confirm('Delete this review and all of its studies?');">
+        <a href="{% url 'reviews:review_edit' review.pk %}" class="berm-btn">Edit review</a>
+        <form method="post" action="{% url 'reviews:review_delete' review.pk %}" data-delete-confirm="Delete this review and all of its studies?">
           {% csrf_token %}
-          <button type="submit" class="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700">Delete review</button>
+          <button type="submit" class="berm-btn berm-btn-danger">Delete review</button>
         </form>
       </div>
     {% endif %}

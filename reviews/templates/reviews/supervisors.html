@@ -21,7 +21,7 @@
               </div>
               <form method="post" action="{% url 'reviews:supervisor_remove' link.pk %}">
                 {% csrf_token %}
-                <button type="submit" class="text-sm text-red-600 hover:underline">Remove</button>
+                <button type="submit" class="berm-btn berm-btn-danger berm-btn-compact">Remove</button>
               </form>
             </li>
           {% endfor %}
@@ -36,7 +36,7 @@
       <form method="post" class="mt-4">
         {% csrf_token %}
         {% include "reviews/_form_fields.html" %}
-        <button type="submit" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Add supervisor</button>
+        <button type="submit" class="berm-btn berm-btn-primary">Add supervisor</button>
       </form>
     </section>
   </div>

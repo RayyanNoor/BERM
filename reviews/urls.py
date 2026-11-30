@@ -15,6 +15,7 @@ urlpatterns = [
     path("reviews/<int:pk>/studies/add/", views.study_add, name="study_add"),
     path("reviews/<int:pk>/studies/import/", views.study_import, name="study_import"),
     path("reviews/<int:pk>/studies/<int:study_pk>/edit/", views.study_edit, name="study_edit"),
+    path("reviews/<int:pk>/studies/delete-selected/", views.study_bulk_delete, name="study_bulk_delete"),
     path("reviews/<int:pk>/studies/<int:study_pk>/delete/", views.study_delete, name="study_delete"),
     path("reviews/<int:pk>/screening/", views.screening, name="screening"),
     path("reviews/<int:pk>/extraction/", views.extraction_list, name="extraction"),

@@ -7,15 +7,15 @@
       {% csrf_token %}
       {% include "reviews/_form_fields.html" %}
       <div class="flex items-center gap-3">
-        <button type="submit" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button>
-        <a href="{% if is_edit %}{% url 'reviews:review_detail' review.pk %}{% else %}{% url 'reviews:dashboard' %}{% endif %}" class="text-sm text-gray-600 hover:text-gray-900">Cancel</a>
+        <button type="submit" class="berm-btn berm-btn-primary">Save</button>
+        <a href="{% if is_edit %}{% url 'reviews:review_detail' review.pk %}{% else %}{% url 'reviews:dashboard' %}{% endif %}" class="berm-btn">Cancel</a>
       </div>
     </form>
     {% if is_edit %}
-      <form method="post" action="{% url 'reviews:review_delete' review.pk %}" class="mt-8 border-t border-gray-200 pt-4" onsubmit="return confirm('Delete this review and all of its studies?');">
+      <form method="post" action="{% url 'reviews:review_delete' review.pk %}" class="mt-8 border-t border-gray-200 pt-4" data-delete-confirm="Delete this review and all of its studies?">
         {% csrf_token %}
         <p class="mb-2 text-sm text-gray-600">Deleting a review also removes its studies and extracted data.</p>
-        <button type="submit" class="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700">Delete review</button>
+        <button type="submit" class="berm-btn berm-btn-danger">Delete review</button>
       </form>
     {% endif %}
   </div>

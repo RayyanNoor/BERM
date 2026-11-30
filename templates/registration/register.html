@@ -6,7 +6,7 @@
     <form method="post" class="mt-4">
       {% csrf_token %}
       {% include "reviews/_form_fields.html" %}
-      <button type="submit" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Register</button>
+      <button type="submit" class="berm-btn berm-btn-primary">Register</button>
     </form>
     <p class="mt-4 text-sm text-gray-600">Already registered? <a href="{% url 'login' %}" class="text-indigo-600 hover:underline">Log in</a></p>
   </div>

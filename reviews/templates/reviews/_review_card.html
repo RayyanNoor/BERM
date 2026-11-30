@@ -15,9 +15,9 @@
     <p class="mt-2.5 text-xs text-gray-500">{{ row.screened }} of {{ row.total }} screened · {{ row.included }} included</p>
   </a>
   {% if show_delete and row.role == "Owner" %}
-    <form method="post" action="{% url 'reviews:review_delete' row.review.pk %}" class="mt-2" onsubmit="return confirm('Delete this review and all of its studies?');">
+    <form method="post" action="{% url 'reviews:review_delete' row.review.pk %}" class="review-card-delete" data-delete-confirm="Delete {{ row.review.title }} and all of its studies?">
       {% csrf_token %}
-      <button type="submit" class="text-xs font-medium text-red-600 hover:underline">Delete</button>
+      <button type="submit" class="berm-btn berm-btn-danger berm-btn-compact">Delete</button>
     </form>
   {% endif %}
 </article>

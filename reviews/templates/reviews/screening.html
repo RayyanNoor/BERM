@@ -39,9 +39,9 @@
             <input type="hidden" name="study_id" value="{{ study.pk }}">
             {% include "reviews/_form_fields.html" %}
             <div class="flex flex-wrap gap-2">
-              <button type="submit" name="action" value="included" class="rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700">Include</button>
-              <button type="submit" name="action" value="excluded" class="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700">Exclude</button>
-              <button type="submit" name="action" value="maybe" class="rounded-md bg-yellow-400 px-3 py-2 text-sm font-medium text-yellow-950 hover:bg-yellow-500">Maybe</button>
+              <button type="submit" name="action" value="included" class="berm-btn berm-btn-primary">Include</button>
+              <button type="submit" name="action" value="excluded" class="berm-btn berm-btn-danger">Exclude</button>
+              <button type="submit" name="action" value="maybe" class="berm-btn">Maybe</button>
             </div>
           </form>
         {% else %}
@@ -68,7 +68,7 @@
             <input type="hidden" name="study" value="{{ study.pk }}">
             <label for="study-comment" class="mb-1 block text-sm font-medium text-gray-700">Add a comment</label>
             <textarea id="study-comment" name="body" rows="3" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
-            <button type="submit" class="mt-2 rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Comment</button>
+            <button type="submit" class="berm-btn berm-btn-primary mt-2">Comment</button>
           </form>
         </section>
 
