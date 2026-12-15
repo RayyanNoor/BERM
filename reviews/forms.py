@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 
-from .models import DataExtraction, Review, ReviewComment, Study
+from .models import DataExtraction, QualityAppraisal, Review, ReviewComment, Study, SupervisorFeedback
 
 INPUT_CLASS = (
     "w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm "
@@ -82,20 +82,25 @@ class StudyForm(StyledModelForm):
 
 class StudyImportForm(StyledForm):
     csv_file = forms.FileField(
-        label="CSV file",
-        validators=[FileExtensionValidator(["csv"])],
-        widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv"}),
-        help_text="Upload a UTF-8 CSV file up to 5 MB.",
+        label="Study file (CSV, BibTeX, or RIS)",
+        validators=[FileExtensionValidator(["csv", "bib", "ris"])],
+        widget=forms.ClearableFileInput(attrs={"accept": ".csv,.bib,.ris,text/csv"}),
+        help_text="Upload a UTF-8 .csv, .bib, or .ris file up to 5 MB.",
+    )
+    skip_duplicates = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Skip duplicate studies (matching title or DOI/source)",
     )
 
     def clean_csv_file(self):
         upload = self.cleaned_data["csv_file"]
         if upload.size > 5 * 1024 * 1024:
-            raise ValidationError("The CSV file must be 5 MB or smaller.")
+            raise ValidationError("The file must be 5 MB or smaller.")
         try:
             return upload.read().decode("utf-8-sig")
         except UnicodeDecodeError as exc:
-            raise ValidationError("Save the file as UTF-8 CSV and upload it again.") from exc
+            raise ValidationError("Save the file as UTF-8 and upload it again.") from exc
 
 
 class ScreeningForm(StyledForm):
@@ -118,6 +123,34 @@ class ExtractionForm(StyledModelForm):
             "methodology": forms.Textarea(attrs={"rows": 4}),
             "key_findings": forms.Textarea(attrs={"rows": 5}),
         }
+
+
+class QualityAppraisalForm(StyledModelForm):
+    class Meta:
+        model = QualityAppraisal
+        fields = ["design", "bias", "reporting", "rationale"]
+        widgets = {"rationale": forms.Textarea(attrs={"rows": 4})}
+        help_texts = {
+            "design": "Is the design suitable for the research question?",
+            "bias": "Does the paper address relevant sources of bias?",
+            "reporting": "Are the outcomes and how they were measured reported clearly?",
+            "rationale": "Cite the methods, results, or limitations that support your ratings.",
+        }
+
+
+class SupervisorFeedbackForm(StyledModelForm):
+    class Meta:
+        model = SupervisorFeedback
+        fields = ["outcome", "rationale"]
+        widgets = {"rationale": forms.Textarea(attrs={"rows": 4})}
+
+
+class FeedbackResponseForm(StyledModelForm):
+    response = forms.CharField(label="Team response", widget=forms.Textarea(attrs={"rows": 4}))
+
+    class Meta:
+        model = SupervisorFeedback
+        fields = ["response"]
 
 
 class LoginForm(AuthenticationForm):

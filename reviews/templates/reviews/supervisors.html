@@ -1,10 +1,12 @@
 {% extends "reviews/base.html" %}
 {% block title %}Supervisors · BERM{% endblock %}
 {% block content %}
+  {% url 'reviews:dashboard' as back_url %}
+  {% include "reviews/_back_button.html" with back_label="dashboard" %}
   <div class="mb-6">
     <h1 class="text-2xl font-semibold">Your supervisors</h1>
     <p class="mt-1 max-w-2xl text-sm text-gray-600">
-      Add a lecturer or tutor who already has an account. They can open every review you own or work on, see your progress, and comment. They cannot screen, extract, or edit for you.
+      Add a lecturer or tutor who already has an account. They can see your review progress, comment, and use Oversight to endorse included studies or request changes from the review team.
     </p>
   </div>
 

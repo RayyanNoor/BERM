@@ -34,19 +34,37 @@
         {% endif %}
 
         {% if can_contribute %}
-          <form method="post" class="mt-5">
+          <form id="screening-decision-form" method="post" class="mt-5">
             {% csrf_token %}
             <input type="hidden" name="study_id" value="{{ study.pk }}">
             {% include "reviews/_form_fields.html" %}
-            <div class="flex flex-wrap gap-2">
-              <button type="submit" name="action" value="included" class="berm-btn berm-btn-primary">Include</button>
-              <button type="submit" name="action" value="excluded" class="berm-btn berm-btn-danger">Exclude</button>
-              <button type="submit" name="action" value="maybe" class="berm-btn">Maybe</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="submit" name="action" value="included" class="berm-btn berm-btn-primary">Include <span class="berm-kbd">I</span></button>
+              <button type="submit" name="action" value="excluded" class="berm-btn berm-btn-danger">Exclude <span class="berm-kbd">E</span></button>
+              <button type="submit" name="action" value="maybe" class="berm-btn">Maybe <span class="berm-kbd">M</span></button>
+              <span class="ml-auto text-xs text-gray-500 hidden sm:inline">Shortcuts: I / E / M</span>
             </div>
           </form>
         {% else %}
           <p class="mt-5 text-sm text-gray-600">The decision buttons are for the student. Leave a comment if this study needs a different call.</p>
         {% endif %}
+
+        <section class="mt-6 border-t border-gray-200 pt-4">
+          <h3 class="text-sm font-semibold text-gray-900">Decision history</h3>
+          <ol class="mt-3 space-y-3">
+            {% for decision in decisions %}
+              <li class="rounded-md bg-slate-50 px-3 py-2 text-sm">
+                <p class="font-medium">{{ decision.get_previous_status_display }} &rarr; {{ decision.get_status_display }}</p>
+                <p class="text-gray-600">{{ decision.reviewer.username|default:"Deleted user" }} &middot; {{ decision.created_at|date:"N j, Y, P" }}</p>
+                {% if decision.exclusion_reason %}
+                  <p class="mt-1 whitespace-pre-wrap text-gray-800">{{ decision.exclusion_reason }}</p>
+                {% endif %}
+              </li>
+            {% empty %}
+              <li class="text-sm text-gray-500">No decisions recorded in the history yet.</li>
+            {% endfor %}
+          </ol>
+        </section>
 
         <section class="mt-6 border-t border-gray-200 pt-4">
           <h3 class="text-sm font-semibold text-gray-900">Comments on this study</h3>
@@ -93,5 +111,32 @@
         </section>
       </aside>
     </div>
+    {% if can_contribute %}
+      <script>
+        (() => {
+          const form = document.getElementById("screening-decision-form");
+          if (!form) return;
+          document.addEventListener("keydown", event => {
+            if (event.metaKey || event.ctrlKey || event.altKey) return;
+            const tag = (event.target.tagName || "").toLowerCase();
+            if (tag === "input" || tag === "textarea" || tag === "select") return;
+            const key = event.key.toLowerCase();
+            if (key === "i") {
+              form.querySelector('button[value="included"]').click();
+            } else if (key === "m") {
+              form.querySelector('button[value="maybe"]').click();
+            } else if (key === "e") {
+              const reason = form.querySelector('[name="exclusion_reason"]');
+              if (reason && !reason.value.trim()) {
+                event.preventDefault();
+                reason.focus();
+              } else {
+                form.querySelector('button[value="excluded"]').click();
+              }
+            }
+          });
+        })();
+      </script>
+    {% endif %}
   {% endif %}
 {% endblock %}

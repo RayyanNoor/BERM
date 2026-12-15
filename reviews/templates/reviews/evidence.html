@@ -1,0 +1,71 @@
+{% extends "reviews/base.html" %}
+{% block title %}Evidence · BERM{% endblock %}
+{% block content %}
+  {% include "reviews/_review_header.html" %}
+  <h2 class="text-xl font-semibold">Evidence synthesis</h2>
+  <p class="mt-1 text-sm text-gray-600">Compare extracted findings with reviewers' judgments about design, bias control, and outcome reporting.</p>
+  <nav class="mt-4 mb-4 flex flex-wrap gap-2" aria-label="Filter evidence">
+    <a class="berm-btn {% if selected == 'all' %}berm-btn-primary{% endif %}" href="?filter=all"{% if selected == 'all' %} aria-current="true"{% endif %}>All included</a>
+    <a class="berm-btn {% if selected == 'needs_review' %}berm-btn-primary{% endif %}" href="?filter=needs_review"{% if selected == 'needs_review' %} aria-current="true"{% endif %}>Fewer than two appraisals</a>
+    <a class="berm-btn {% if selected == 'disagreements' %}berm-btn-primary{% endif %}" href="?filter=disagreements"{% if selected == 'disagreements' %} aria-current="true"{% endif %}>Rating disagreements</a>
+  </nav>
+  <div class="space-y-4">
+    {% for row in rows %}
+      <article class="rounded-lg border border-gray-200 bg-white p-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="font-semibold">{{ row.study.title }}</h3>
+            <p class="mt-1 text-sm text-gray-600">{{ row.appraisals|length }} appraisal{{ row.appraisals|length|pluralize }}</p>
+          </div>
+          {% if can_contribute %}
+            <a class="berm-btn" href="{% url 'reviews:appraisal_edit' review.pk row.study.pk %}">{% if row.has_own_appraisal %}Edit my appraisal{% else %}Appraise study{% endif %}</a>
+          {% endif %}
+        </div>
+        <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt class="font-medium">Methodology</dt>
+            <dd class="whitespace-pre-wrap text-gray-700">{{ row.study.extraction.methodology|default:"No methodology recorded." }}</dd>
+          </div>
+          <div>
+            <dt class="font-medium">Key findings</dt>
+            <dd class="whitespace-pre-wrap text-gray-700">{{ row.study.extraction.key_findings|default:"No findings recorded." }}</dd>
+          </div>
+        </dl>
+        {% if row.disagreements %}
+          <p class="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">Reviewers disagree on {{ row.disagreements|join:", "|lower }}.</p>
+        {% endif %}
+        {% if row.appraisals %}
+          <details class="mt-3 text-sm">
+            <summary class="cursor-pointer font-medium">Compare reviewer ratings</summary>
+            <div class="mt-2 overflow-x-auto">
+              <table class="w-full text-left">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th scope="col" class="px-3 py-2">Reviewer</th>
+                    <th scope="col" class="px-3 py-2">Study design</th>
+                    <th scope="col" class="px-3 py-2">Bias control</th>
+                    <th scope="col" class="px-3 py-2">Outcome reporting</th>
+                    <th scope="col" class="px-3 py-2">Rationale</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  {% for appraisal in row.appraisals %}
+                    <tr class="align-top">
+                      <th scope="row" class="px-3 py-2 font-medium">{{ appraisal.reviewer.username }}</th>
+                      <td class="px-3 py-2">{{ appraisal.get_design_display }}</td>
+                      <td class="px-3 py-2">{{ appraisal.get_bias_display }}</td>
+                      <td class="px-3 py-2">{{ appraisal.get_reporting_display }}</td>
+                      <td class="whitespace-pre-wrap px-3 py-2">{{ appraisal.rationale }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endif %}
+      </article>
+    {% empty %}
+      <p class="rounded-lg border border-dashed border-gray-300 bg-white p-6 text-sm text-gray-600">No included studies match this filter.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

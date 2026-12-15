@@ -1,8 +1,10 @@
 {% extends "reviews/base.html" %}
 {% block title %}Register · BERM{% endblock %}
 {% block content %}
-  <div class="mx-auto max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-    <h1 class="text-xl font-semibold">Create an account</h1>
+  <div class="berm-panel mx-auto mt-6 max-w-md p-7">
+    {% url 'reviews:dashboard' as back_url %}
+    {% include "reviews/_back_button.html" with back_label="home" %}
+    <h1 class="font-editorial text-2xl font-semibold">Create an account</h1>
     <form method="post" class="mt-4">
       {% csrf_token %}
       {% include "reviews/_form_fields.html" %}

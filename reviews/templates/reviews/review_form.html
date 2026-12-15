@@ -2,6 +2,13 @@
 {% block title %}{% if is_edit %}Edit review{% else %}New review{% endif %} · BERM{% endblock %}
 {% block content %}
   <div class="mx-auto max-w-2xl rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+    {% if is_edit %}
+      {% url 'reviews:review_detail' review.pk as back_url %}
+      {% include "reviews/_back_button.html" with back_label="studies" %}
+    {% else %}
+      {% url 'reviews:dashboard' as back_url %}
+      {% include "reviews/_back_button.html" with back_label="dashboard" %}
+    {% endif %}
     <h1 class="text-xl font-semibold">{% if is_edit %}Edit review{% else %}New review{% endif %}</h1>
     <form method="post" class="mt-4">
       {% csrf_token %}

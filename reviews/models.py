@@ -62,6 +62,60 @@ class Study(models.Model):
         return self.source.startswith("http://") or self.source.startswith("https://")
 
 
+class ScreeningDecision(models.Model):
+    study = models.ForeignKey(Study, on_delete=models.CASCADE, related_name="decisions")
+    reviewer = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="screening_decisions")
+    previous_status = models.CharField(max_length=20, choices=Study.Status.choices)
+    status = models.CharField(max_length=20, choices=Study.Status.choices)
+    exclusion_reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+
+class QualityAppraisal(models.Model):
+    class Rating(models.TextChoices):
+        ADEQUATE = "adequate", "Adequate"
+        CONCERN = "concern", "Concern"
+        UNCLEAR = "unclear", "Unclear"
+
+    study = models.ForeignKey(Study, on_delete=models.CASCADE, related_name="appraisals")
+    reviewer = models.ForeignKey(User, on_delete=models.CASCADE, related_name="quality_appraisals")
+    design = models.CharField("Study design", max_length=10, choices=Rating.choices)
+    bias = models.CharField("Bias control", max_length=10, choices=Rating.choices)
+    reporting = models.CharField("Outcome reporting", max_length=10, choices=Rating.choices)
+    rationale = models.TextField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["study", "reviewer"], name="unique_study_appraisal_reviewer"),
+        ]
+
+
+class SupervisorFeedback(models.Model):
+    class Outcome(models.TextChoices):
+        ENDORSED = "endorsed", "Endorsed"
+        CHANGES_REQUESTED = "changes_requested", "Changes requested"
+
+    study = models.ForeignKey(Study, on_delete=models.CASCADE, related_name="supervisor_feedback")
+    supervisor = models.ForeignKey(User, on_delete=models.CASCADE, related_name="study_feedback")
+    outcome = models.CharField(max_length=20, choices=Outcome.choices)
+    rationale = models.TextField()
+    updated_at = models.DateTimeField(auto_now=True)
+    response = models.TextField(blank=True)
+    responded_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="supervisor_feedback_responses"
+    )
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["study", "supervisor"], name="unique_study_feedback_supervisor"),
+        ]
+
+
 class Supervision(models.Model):
     """A student chooses a user who may read their reviews and comment."""
 

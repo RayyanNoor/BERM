@@ -2,6 +2,8 @@
 {% block title %}Comments · BERM{% endblock %}
 {% block content %}
   {% include "reviews/_review_header.html" %}
+  {% url 'reviews:review_detail' review.pk as back_url %}
+  {% include "reviews/_back_button.html" with back_label="studies" %}
 
   <div class="grid gap-6 lg:grid-cols-3">
     <section class="lg:col-span-2">

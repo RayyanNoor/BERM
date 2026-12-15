@@ -1,63 +1,295 @@
 html {
-  --button-primary: #334968;
-  --button-primary-hover: #253952;
-  --button-border: #b7c2cf;
-  --button-surface: #fff;
-  --button-hover: #edf1f5;
-  --button-text: #23344b;
-  --button-danger: #852f36;
-  --button-danger-border: #cc9b9f;
-  --button-danger-hover: #f8eded;
-  --button-focus: #52749e;
+  --bg-canvas: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-subtle: #edf1f6;
+  --bg-hover: #f0f4f8;
+  --border-hairline: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.17);
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --accent: #3d5a73;
+  --accent-hover: #2d465c;
+  --accent-soft: rgba(61, 90, 115, 0.1);
+  --accent-text: #2c4962;
+  --accent-ring: rgba(61, 90, 115, 0.22);
+
+  --button-primary: #3d5a73;
+  --button-primary-hover: #2c455b;
+  --button-border: rgba(15, 23, 42, 0.15);
+  --button-surface: #ffffff;
+  --button-hover: #eef2f6;
+  --button-text: #1e293b;
+  --button-danger: #9f333e;
+  --button-danger-border: rgba(159, 51, 62, 0.32);
+  --button-danger-hover: #fdf2f3;
+  --button-focus: #3d5a73;
 }
+
 html[data-theme="dark"] {
-  --button-primary: #465f82;
-  --button-primary-hover: #526e94;
-  --button-border: #536279;
-  --button-surface: #192338;
-  --button-hover: #27364e;
-  --button-text: #e6edf6;
-  --button-danger: #f3b3b8;
-  --button-danger-border: #915760;
-  --button-danger-hover: #392832;
-  --button-focus: #97b7df;
+  --bg-canvas: #0c1016;
+  --bg-surface: #131922;
+  --bg-subtle: #0f141c;
+  --bg-hover: #19212d;
+  --border-hairline: rgba(226, 232, 240, 0.09);
+  --border-strong: rgba(226, 232, 240, 0.18);
+  --text-primary: #eef2f6;
+  --text-secondary: #9fb0c3;
+  --text-muted: #6e8196;
+  --accent: #7da1c4;
+  --accent-hover: #96b6d4;
+  --accent-soft: rgba(125, 161, 196, 0.14);
+  --accent-text: #a5c3e0;
+  --accent-ring: rgba(125, 161, 196, 0.28);
+
+  --button-primary: #3f5e7a;
+  --button-primary-hover: #4c7091;
+  --button-border: rgba(226, 232, 240, 0.16);
+  --button-surface: #171f2a;
+  --button-hover: #1f2937;
+  --button-text: #e2e8f0;
+  --button-danger: #e5989b;
+  --button-danger-border: rgba(229, 152, 155, 0.35);
+  --button-danger-hover: rgba(159, 51, 62, 0.22);
+  --button-focus: #7da1c4;
 }
+
 .berm-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.25rem;
-  padding: 0.4rem 0.75rem;
+  gap: 0.4rem;
+  min-height: 2.2rem;
+  padding: 0.4rem 0.85rem;
   border: 1px solid var(--button-border);
-  border-radius: 0.375rem;
+  border-radius: 0.5rem;
   background: var(--button-surface);
   color: var(--button-text);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.835rem;
+  font-weight: 550;
+  letter-spacing: -0.005em;
   line-height: 1.25rem;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.berm-btn:hover { background: var(--button-hover); }
+
+.berm-btn:hover {
+  background: var(--button-hover);
+  border-color: var(--border-strong);
+}
+
+.berm-btn:active {
+  transform: translateY(0.5px) scale(0.99);
+}
+
 .berm-btn-primary {
   background: var(--button-primary);
   border-color: var(--button-primary);
-  color: #fff;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
 }
-.berm-btn-primary:hover { background: var(--button-primary-hover); }
+
+.berm-btn-primary:hover {
+  background: var(--button-primary-hover);
+  border-color: var(--button-primary-hover);
+  box-shadow: 0 4px 12px rgba(44, 69, 91, 0.22);
+}
+
 .berm-btn-danger {
   color: var(--button-danger);
   border-color: var(--button-danger-border);
 }
-.berm-btn-danger:hover { background: var(--button-danger-hover); }
-.berm-btn-compact {
-  min-height: 1.875rem;
-  padding: 0.2rem 0.55rem;
-  font-size: 0.8125rem;
+
+.berm-btn-danger:hover {
+  background: var(--button-danger-hover);
+  border-color: var(--button-danger);
 }
-.berm-btn-icon { width: 2.25rem; padding: 0; }
+
+.berm-btn-compact {
+  min-height: 1.85rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.berm-btn-icon {
+  width: 2.2rem;
+  padding: 0;
+}
+
 .berm-btn:focus-visible {
   outline: 2px solid var(--button-focus);
   outline-offset: 2px;
 }
-.berm-btn:disabled { opacity: 0.55; cursor: default; }
+
+.berm-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.berm-panel {
+  border-radius: 0.65rem;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.berm-tab {
+  position: relative;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+  white-space: nowrap;
+  border-radius: 0.4rem 0.4rem 0 0;
+}
+
+.berm-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+}
+
+.berm-tab--active {
+  color: var(--accent-text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.berm-meter-track {
+  width: 100%;
+  height: 0.4rem;
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.berm-meter-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--accent);
+  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.berm-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.berm-filter-input {
+  flex: 1 1 240px;
+  min-width: 0;
+  border-radius: 0.45rem;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  padding: 0.42rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.berm-filter-select {
+  border-radius: 0.45rem;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  padding: 0.42rem 0.7rem;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.berm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.berm-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.berm-pill.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.berm-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 0.28rem;
+  border: 1px solid currentColor;
+  opacity: 0.65;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.berm-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--border-hairline);
+  padding: 0.65rem 0.9rem;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.berm-dropzone {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 0.65rem;
+  background: var(--bg-subtle);
+  padding: 1.25rem;
+  text-align: center;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.berm-dropzone.is-dragover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.berm-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}

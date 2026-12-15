@@ -17,12 +17,35 @@
   <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
     <h2 class="text-lg font-semibold">Studies</h2>
     {% if can_contribute %}
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <a href="{% url 'reviews:study_add' review.pk %}" class="berm-btn berm-btn-primary">Add study</a>
-        <a href="{% url 'reviews:study_import' review.pk %}" class="berm-btn">Import CSV</a>
+        <a href="{% url 'reviews:literature_search' review.pk %}" class="berm-btn">Search OpenAlex</a>
+        <a href="{% url 'reviews:study_import' review.pk %}" class="berm-btn">Import studies</a>
       </div>
     {% endif %}
   </div>
+
+  <form id="study-filter-form" method="get" class="berm-filter-bar mb-4">
+    <input
+      id="study-search-input"
+      type="search"
+      name="q"
+      value="{{ q }}"
+      placeholder="Instant search by title, authors, abstract, or source…"
+      class="berm-filter-input"
+    >
+    <select id="study-status-select" name="status" aria-label="Filter by status" class="berm-filter-select">
+      <option value="">All statuses</option>
+      {% for value, label in status_choices %}
+        <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="berm-btn berm-btn-primary berm-btn-compact">Filter</button>
+    {% if q or status_filter %}
+      <a href="{% url 'reviews:review_detail' review.pk %}" class="berm-btn berm-btn-compact">Clear</a>
+    {% endif %}
+    <span id="live-filter-count" class="tabular-nums ml-auto text-xs text-gray-500"></span>
+  </form>
 
   {% if studies %}
     {% if is_owner %}
@@ -52,7 +75,7 @@
         </thead>
         <tbody class="divide-y divide-gray-100">
           {% for study in studies %}
-            <tr>
+            <tr data-study-row data-status="{{ study.status }}" data-search="{{ study.title|lower }} {{ study.authors|lower }} {{ study.source|lower }} {{ study.abstract|lower }}">
               {% if is_owner %}
                 <td class="px-4 py-3">
                   <input type="checkbox" data-study-id="{{ study.pk }}" aria-label="Select {{ study.title }}" disabled>
@@ -63,9 +86,15 @@
                 {% if study.status == "excluded" and study.exclusion_reason %}
                   <p class="mt-1 font-normal text-xs text-red-700">{{ study.exclusion_reason }}</p>
                 {% endif %}
+                {% if study.abstract %}
+                  <details class="mt-1.5 font-normal">
+                    <summary class="cursor-pointer text-xs text-indigo-600 hover:underline">Abstract</summary>
+                    <p class="mt-1.5 whitespace-pre-wrap rounded-md bg-slate-50 p-2.5 text-xs leading-relaxed text-gray-700">{{ study.abstract }}</p>
+                  </details>
+                {% endif %}
               </td>
               <td class="px-4 py-3 text-gray-700">{{ study.authors|default:"—" }}</td>
-              <td class="px-4 py-3 text-gray-700">{{ study.year|default:"—" }}</td>
+              <td class="tabular-nums px-4 py-3 text-gray-700">{{ study.year|default:"—" }}</td>
               <td class="px-4 py-3">{% include "reviews/_badge.html" %}</td>
               <td class="px-4 py-3 text-gray-700">{% include "reviews/_source.html" %}</td>
               <td class="px-4 py-3 text-right">
@@ -87,6 +116,36 @@
         </tbody>
       </table>
     </div>
+    <script>
+      (() => {
+        const searchInput = document.getElementById("study-search-input");
+        const statusSelect = document.getElementById("study-status-select");
+        const rows = Array.from(document.querySelectorAll("[data-study-row]"));
+        const liveCount = document.getElementById("live-filter-count");
+
+        function applyLiveFilter() {
+          const query = (searchInput.value || "").trim().toLowerCase();
+          const status = statusSelect.value;
+          let visible = 0;
+          rows.forEach(row => {
+            const matchesQuery = !query || row.dataset.search.includes(query);
+            const matchesStatus = !status || row.dataset.status === status;
+            const show = matchesQuery && matchesStatus;
+            row.hidden = !show;
+            if (show) visible += 1;
+          });
+          if (liveCount) {
+            liveCount.textContent = (query || status) ? visible + " of " + rows.length + " shown" : rows.length + " studies";
+          }
+        }
+
+        if (searchInput && statusSelect && rows.length) {
+          searchInput.addEventListener("input", applyLiveFilter);
+          statusSelect.addEventListener("change", applyLiveFilter);
+          applyLiveFilter();
+        }
+      })();
+    </script>
     {% if is_owner %}
       <script>
         (() => {

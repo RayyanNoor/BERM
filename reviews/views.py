@@ -1,5 +1,10 @@
 import csv
 import io
+import json
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -7,37 +12,49 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import (
     CommentForm,
     ExtractionForm,
+    FeedbackResponseForm,
     MemberForm,
+    QualityAppraisalForm,
     RegistrationForm,
     ReviewForm,
     ScreeningForm,
     StudyForm,
     StudyImportForm,
+    SupervisorFeedbackForm,
     SupervisorForm,
     clean_optional_year,
 )
-from .models import DataExtraction, Review, ReviewComment, ReviewMember, Study, Supervision
+from .models import (
+    DataExtraction, QualityAppraisal, Review, ReviewComment, ReviewMember,
+    ScreeningDecision, Study, Supervision, SupervisorFeedback,
+)
 
 
 def user_can_contribute(user, review):
-    """Owners and screeners can change studies. Supervisors only read and comment."""
+    """Owners and screeners can change studies."""
     return review.owner_id == user.id or review.memberships.filter(user=user).exists()
 
 
+def oversight_supervisors(review):
+    member_ids = review.memberships.values_list("user_id", flat=True)
+    return User.objects.filter(is_active=True).filter(
+        Q(student_links__student_id=review.owner_id)
+        | Q(student_links__student_id__in=member_ids)
+    ).exclude(Q(pk=review.owner_id) | Q(pk__in=member_ids)).distinct()
+
+
 def user_can_view_review(user, review):
-    if user_can_contribute(user, review):
-        return True
-    student_ids = set(review.memberships.values_list("user_id", flat=True))
-    student_ids.add(review.owner_id)
-    return Supervision.objects.filter(supervisor=user, student_id__in=student_ids).exists()
+    return user_can_contribute(user, review) or oversight_supervisors(review).filter(pk=user.pk).exists()
 
 
 def get_review_for_member(user, pk):
@@ -57,7 +74,7 @@ def require_owner(user, review):
 def require_contributor(user, review):
     if not user_can_contribute(user, review):
         raise PermissionDenied(
-            "Only the owner and screeners can change this review. Supervisors can leave comments."
+            "Only the owner and screeners can change studies in this review."
         )
     return review
 
@@ -155,6 +172,114 @@ def included_rows(review):
             }
         )
     return rows
+
+
+def parse_study_bib(text):
+    """Parse BibTeX entries into study payloads."""
+    parsed = []
+    errors = []
+    entries = re.split(r"(?=@\w+\s*\{)", text.strip())
+    for idx, entry in enumerate(entries, start=1):
+        entry = entry.strip()
+        if not entry or not entry.startswith("@"):
+            continue
+        fields = {}
+        for match in re.finditer(
+            r"(\w+)\s*=\s*(?:\{((?:[^{}]|\{[^{}]*\})*)\}|\"([^\"]*)\"|(\d+))",
+            entry,
+            re.DOTALL,
+        ):
+            key = match.group(1).lower()
+            val = match.group(2) if match.group(2) is not None else (match.group(3) if match.group(3) is not None else match.group(4))
+            fields[key] = re.sub(r"\s+", " ", (val or "").strip())
+        title = fields.get("title", "")
+        if not title:
+            errors.append(f"Entry {idx}: Title is required.")
+            continue
+        try:
+            year = clean_optional_year(fields.get("year", ""))
+        except ValidationError as exc:
+            errors.append(f"Entry {idx}: {exc.messages[0]}")
+            continue
+        source = fields.get("doi") or fields.get("url") or fields.get("journal") or fields.get("booktitle") or ""
+        parsed.append({
+            "line": idx,
+            "title": title,
+            "authors": fields.get("author", ""),
+            "year": year,
+            "abstract": fields.get("abstract", ""),
+            "source": source,
+        })
+    return parsed, errors
+
+
+def parse_study_ris(text):
+    """Parse RIS records into study payloads."""
+    parsed = []
+    errors = []
+    records = re.split(r"^ER\s*-.*$", text, flags=re.MULTILINE)
+    for idx, record in enumerate(records, start=1):
+        lines = [line.strip() for line in record.splitlines() if line.strip()]
+        if not any(re.match(r"^[A-Z0-9]{2}\s*-", line) for line in lines):
+            continue
+        authors = []
+        title = ""
+        year_raw = ""
+        abstract = ""
+        source = ""
+        for line in lines:
+            match = re.match(r"^([A-Z0-9]{2})\s*-\s*(.*)$", line)
+            if not match:
+                continue
+            tag, val = match.group(1), match.group(2).strip()
+            if tag in ("TI", "T1") and not title:
+                title = val
+            elif tag in ("AU", "A1"):
+                authors.append(val)
+            elif tag in ("PY", "Y1") and not year_raw:
+                year_match = re.search(r"\d{4}", val)
+                if year_match:
+                    year_raw = year_match.group(0)
+            elif tag in ("AB", "N2") and not abstract:
+                abstract = val
+            elif tag in ("DO", "UR") and not source:
+                source = val
+        if not title:
+            errors.append(f"Record {idx}: Title is required.")
+            continue
+        try:
+            year = clean_optional_year(year_raw)
+        except ValidationError as exc:
+            errors.append(f"Record {idx}: {exc.messages[0]}")
+            continue
+        parsed.append({
+            "line": idx,
+            "title": title,
+            "authors": "; ".join(authors),
+            "year": year,
+            "abstract": abstract,
+            "source": source,
+        })
+    return parsed, errors
+
+
+def filter_duplicate_studies(review, parsed):
+    """Return (unique_payloads, skipped_count) by matching normalized title or non-empty source."""
+    existing_titles = {t.strip().lower() for t in review.studies.values_list("title", flat=True)}
+    existing_sources = {s.strip().lower() for s in review.studies.values_list("source", flat=True) if s.strip()}
+    unique = []
+    skipped = 0
+    for payload in parsed:
+        norm_title = payload["title"].strip().lower()
+        norm_source = payload["source"].strip().lower()
+        if norm_title in existing_titles or (norm_source and norm_source in existing_sources):
+            skipped += 1
+            continue
+        existing_titles.add(norm_title)
+        if norm_source:
+            existing_sources.add(norm_source)
+        unique.append(payload)
+    return unique, skipped
 
 
 def parse_study_csv(text):
@@ -349,8 +474,22 @@ def review_delete(request, pk):
 def review_detail(request, pk):
     review = get_review_for_member(request.user, pk)
     studies = review.studies.all()
+    q = request.GET.get("q", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+    if q:
+        studies = studies.filter(
+            Q(title__icontains=q)
+            | Q(authors__icontains=q)
+            | Q(abstract__icontains=q)
+            | Q(source__icontains=q)
+        )
+    if status_filter in Study.Status.values:
+        studies = studies.filter(status=status_filter)
     context = review_context(request.user, review, "studies")
     context["studies"] = studies
+    context["q"] = q
+    context["status_filter"] = status_filter
+    context["status_choices"] = Study.Status.choices
     return render(request, "reviews/review_detail.html", context)
 
 
@@ -394,7 +533,14 @@ def study_import(request, pk):
     require_contributor(request.user, review)
     form = StudyImportForm(request.POST, request.FILES) if request.method == "POST" else StudyImportForm()
     if request.method == "POST" and form.is_valid():
-        parsed, errors = parse_study_csv(form.cleaned_data["csv_file"])
+        raw_text = form.cleaned_data["csv_file"]
+        filename = request.FILES["csv_file"].name.lower()
+        if filename.endswith(".bib"):
+            parsed, errors = parse_study_bib(raw_text)
+        elif filename.endswith(".ris"):
+            parsed, errors = parse_study_ris(raw_text)
+        else:
+            parsed, errors = parse_study_csv(raw_text)
         if not errors:
             for payload in parsed:
                 study = Study(
@@ -417,8 +563,11 @@ def study_import(request, pk):
                 text += f" (+{extra} more)"
             messages.error(request, text)
         elif not parsed:
-            messages.error(request, "No studies found in that CSV.")
+            messages.error(request, "No studies found in that file.")
         else:
+            skipped = 0
+            if form.cleaned_data.get("skip_duplicates", True):
+                parsed, skipped = filter_duplicate_studies(review, parsed)
             with transaction.atomic():
                 for payload in parsed:
                     Study.objects.create(
@@ -429,7 +578,10 @@ def study_import(request, pk):
                         abstract=payload["abstract"],
                         source=payload["source"],
                     )
-            messages.success(request, f"Imported {len(parsed)} studies.")
+            msg = f"Imported {len(parsed)} studies."
+            if skipped:
+                msg += f" Skipped {skipped} duplicate(s)."
+            messages.success(request, msg)
             return redirect("reviews:review_detail", pk=review.pk)
     context = review_context(request.user, review, "studies")
     context["form"] = form
@@ -505,9 +657,19 @@ def screening(request, pk):
             if action == "excluded" and not reason:
                 form.add_error("exclusion_reason", "Enter a reason when excluding a study.")
             else:
-                study.status = action
-                study.exclusion_reason = reason if action == "excluded" else ""
-                study.save(update_fields=["status", "exclusion_reason"])
+                with transaction.atomic():
+                    study = get_object_or_404(review.studies.select_for_update(), pk=study.pk)
+                    exclusion_reason = reason if action == Study.Status.EXCLUDED else ""
+                    ScreeningDecision.objects.create(
+                        study=study,
+                        reviewer=request.user,
+                        previous_status=study.status,
+                        status=action,
+                        exclusion_reason=exclusion_reason,
+                    )
+                    study.status = action
+                    study.exclusion_reason = exclusion_reason
+                    study.save(update_fields=["status", "exclusion_reason"])
                 messages.success(request, f'Saved decision for "{study.title[:80]}".')
                 nxt = review.studies.filter(status=Study.Status.PENDING, id__gt=study.id).order_by("id").first()
                 if nxt is None:
@@ -535,6 +697,7 @@ def screening(request, pk):
     context.update(
         {
             "study": study,
+            "decisions": study.decisions.select_related("reviewer") if study else [],
             "form": form,
             "counts": counts,
             "screened": counts["total"] - counts["pending"],
@@ -593,10 +756,161 @@ def extraction_edit(request, pk, study_pk):
 
 
 @login_required
+def evidence(request, pk):
+    review = get_review_for_member(request.user, pk)
+    studies = review.studies.filter(status=Study.Status.INCLUDED).select_related("extraction").prefetch_related(
+        Prefetch("appraisals", queryset=QualityAppraisal.objects.select_related("reviewer").order_by("reviewer__username"))
+    )
+    selected = request.GET.get("filter", "all")
+    if selected not in ("all", "disagreements", "needs_review"):
+        selected = "all"
+    rows = []
+    for study in studies:
+        appraisals = list(study.appraisals.all())
+        disagreements = [
+            str(QualityAppraisal._meta.get_field(field).verbose_name)
+            for field in QualityAppraisalForm.Meta.fields[:3]
+            if len({getattr(appraisal, field) for appraisal in appraisals}) > 1
+        ]
+        if selected == "disagreements" and not disagreements:
+            continue
+        if selected == "needs_review" and len(appraisals) >= 2:
+            continue
+        rows.append({
+            "study": study,
+            "appraisals": appraisals,
+            "disagreements": disagreements,
+            "has_own_appraisal": any(appraisal.reviewer_id == request.user.pk for appraisal in appraisals),
+        })
+    context = review_context(request.user, review, "evidence")
+    context.update(rows=rows, selected=selected)
+    return render(request, "reviews/evidence.html", context)
+
+
+@login_required
+def appraisal_edit(request, pk, study_pk):
+    review = get_review_for_member(request.user, pk)
+    require_contributor(request.user, review)
+    study = get_object_or_404(review.studies, pk=study_pk, status=Study.Status.INCLUDED)
+    appraisal = study.appraisals.filter(reviewer=request.user).first()
+    form = QualityAppraisalForm(request.POST if request.method == "POST" else None, instance=appraisal)
+    if request.method == "POST" and form.is_valid():
+        QualityAppraisal.objects.update_or_create(
+            study=study, reviewer=request.user, defaults=form.cleaned_data,
+        )
+        messages.success(request, "Saved your quality appraisal.")
+        return redirect("reviews:evidence", pk=review.pk)
+    context = review_context(request.user, review, "evidence")
+    context.update(study=study, form=form)
+    return render(request, "reviews/appraisal_form.html", context)
+
+
+@login_required
+def oversight(request, pk):
+    review = get_review_for_member(request.user, pk)
+    context = review_context(request.user, review, "oversight")
+    supervisors = {user.pk: user.username for user in oversight_supervisors(review).order_by("username")}
+    personal_queue = context["supervisor_only"]
+    feedback = SupervisorFeedback.objects.select_related("supervisor", "responded_by").order_by("supervisor__username")
+    studies = review.studies.filter(status=Study.Status.INCLUDED).prefetch_related(
+        Prefetch("supervisor_feedback", queryset=feedback)
+    )
+    selected = request.GET.get("filter", "all")
+    available_filters = {"all", "unreviewed", "outstanding"}
+    if personal_queue:
+        available_filters.add("follow_up")
+    if selected not in available_filters:
+        selected = "all"
+    rows = []
+    for study in studies:
+        entries = list(study.supervisor_feedback.all())
+        active_entries = {entry.supervisor_id: entry for entry in entries if entry.supervisor_id in supervisors}
+        pending = [name for supervisor_id, name in supervisors.items() if supervisor_id not in active_entries]
+        own_feedback = active_entries.get(request.user.pk)
+        relevant_entries = [own_feedback] if own_feedback else []
+        if not personal_queue:
+            relevant_entries = active_entries.values()
+        requests = [entry for entry in relevant_entries if entry.outcome == SupervisorFeedback.Outcome.CHANGES_REQUESTED]
+        if selected == "outstanding" and not requests:
+            continue
+        if selected == "follow_up" and not any(entry.response for entry in requests):
+            continue
+        if selected == "unreviewed" and (own_feedback if personal_queue else not pending):
+            continue
+        rows.append({
+            "study": study,
+            "entries": entries,
+            "pending": pending,
+            "reviewed_count": len(active_entries),
+            "own_feedback": own_feedback,
+            "all_endorsed": bool(active_entries) and not pending and all(
+                entry.outcome == SupervisorFeedback.Outcome.ENDORSED for entry in active_entries.values()
+            ),
+        })
+    context.update(rows=rows, selected=selected, supervisors=supervisors)
+    return render(request, "reviews/oversight.html", context)
+
+
+@login_required
+def supervisor_feedback_edit(request, pk, study_pk):
+    review = get_review_for_member(request.user, pk)
+    if user_can_contribute(request.user, review):
+        raise PermissionDenied("Only supervisors outside the review team can record oversight feedback.")
+    study = get_object_or_404(review.studies, pk=study_pk, status=Study.Status.INCLUDED)
+    feedback = study.supervisor_feedback.filter(supervisor=request.user).first()
+    form = SupervisorFeedbackForm(request.POST if request.method == "POST" else None, instance=feedback)
+    if request.method == "POST" and form.is_valid():
+        if form.has_changed():
+            defaults = form.cleaned_data.copy()
+            if defaults["outcome"] == SupervisorFeedback.Outcome.CHANGES_REQUESTED:
+                defaults.update(response="", responded_by=None, responded_at=None)
+            SupervisorFeedback.objects.update_or_create(
+                study=study, supervisor=request.user, defaults=defaults,
+            )
+            messages.success(request, "Saved supervisor feedback.")
+        return redirect("reviews:oversight", pk=review.pk)
+    context = review_context(request.user, review, "oversight")
+    context.update(study=study, form=form, heading="Supervisor feedback", submit_label="Save feedback")
+    return render(request, "reviews/oversight_form.html", context)
+
+
+@login_required
+def feedback_respond(request, pk, feedback_pk):
+    review = get_review_for_member(request.user, pk)
+    require_contributor(request.user, review)
+    feedback_query = SupervisorFeedback.objects.filter(
+        study__review=review, study__status=Study.Status.INCLUDED,
+        outcome=SupervisorFeedback.Outcome.CHANGES_REQUESTED,
+        supervisor__in=oversight_supervisors(review),
+    )
+    feedback = get_object_or_404(feedback_query.select_related("study", "supervisor"), pk=feedback_pk)
+    if feedback.response and request.user.pk not in (review.owner_id, feedback.responded_by_id):
+        raise PermissionDenied("The team response can be edited by its author or the review owner.")
+    form = FeedbackResponseForm(request.POST if request.method == "POST" else None, instance=feedback)
+    if request.method == "POST" and form.is_valid():
+        saved = feedback_query.filter(
+            pk=feedback.pk, updated_at=feedback.updated_at, responded_at=feedback.responded_at,
+        ).update(
+            response=form.cleaned_data["response"], responded_by=request.user, responded_at=timezone.now(),
+        )
+        if saved:
+            messages.success(request, "Saved the team response for the supervisor to review.")
+        else:
+            messages.error(request, "The feedback changed before your response was saved. Open it again to review the changes.")
+        return redirect("reviews:oversight", pk=review.pk)
+    context = review_context(request.user, review, "oversight")
+    context.update(study=feedback.study, feedback=feedback, form=form, heading="Respond to feedback", submit_label="Save response")
+    return render(request, "reviews/oversight_form.html", context)
+
+
+@login_required
 def summary(request, pk):
     review = get_review_for_member(request.user, pk)
     context = review_context(request.user, review, "summary")
     context["counts"] = status_counts(review)
+    included = {row["study"].pk: row for row in included_rows(review)}
+    context["extracted"] = sum(row["has_data"] for row in included.values())
+    context["screened"] = context["counts"]["total"] - context["counts"]["pending"]
     selected = request.GET.get("status", "total")
     if selected not in Study.Status.values:
         selected = "total"
@@ -604,15 +918,44 @@ def summary(request, pk):
     studies = review.studies.order_by("id")
     if selected != "total":
         studies = studies.filter(status=selected)
-    included = {
-        row["study"].pk: row
-        for row in included_rows(review)
-    } if selected in ("total", Study.Status.INCLUDED) else {}
     context["rows"] = [included.get(study.pk, {"study": study}) for study in studies]
     context["selected"] = selected
     context["heading"] = "All studies" if selected == "total" else f"{Study.Status(selected).label} studies"
     context["show_extraction"] = selected in ("total", Study.Status.INCLUDED)
     return render(request, "reviews/summary.html", context)
+
+
+@login_required
+def summary_export(request, pk):
+    review = get_review_for_member(request.user, pk)
+    selected = request.GET.get("status")
+    studies = review.studies.select_related("extraction").order_by("pk")
+    if selected in Study.Status.values:
+        studies = studies.filter(status=selected)
+
+    response = HttpResponse("\ufeff", content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="berm-review-{review.pk}.csv"'
+    writer = csv.writer(response)
+    writer.writerow([
+        "Title", "Authors", "Year", "Source", "Status", "Exclusion reason",
+        "Sample size", "Methodology", "Key findings", "Notes",
+    ])
+    for study in studies.iterator():
+        extraction = getattr(study, "extraction", None) if study.status == Study.Status.INCLUDED else None
+        values = [
+            study.title, study.authors, study.year, study.source, study.get_status_display(),
+            study.exclusion_reason, getattr(extraction, "sample_size", ""),
+            getattr(extraction, "methodology", ""), getattr(extraction, "key_findings", ""),
+            study.notes if study.status == Study.Status.INCLUDED else "",
+        ]
+        for index, value in enumerate(values):
+            if isinstance(value, str) and (
+                value.lstrip().startswith(("=", "+", "-", "@"))
+                or value.startswith(("\t", "\r", "\n"))
+            ):
+                values[index] = "'" + value
+        writer.writerow(values)
+    return response
 
 
 @login_required
@@ -702,3 +1045,145 @@ def comment_delete(request, pk, comment_pk):
     if nxt:
         return redirect(nxt)
     return redirect("reviews:comments", pk=review.pk)
+
+
+def reconstruct_openalex_abstract(inverted_index):
+    """Rebuild plain-text abstract from an OpenAlex inverted index dict."""
+    if not isinstance(inverted_index, dict) or not inverted_index:
+        return ""
+    words = {}
+    for token, positions in inverted_index.items():
+        if not isinstance(positions, list):
+            continue
+        for pos in positions:
+            if isinstance(pos, int) and pos >= 0:
+                words[pos] = token
+    if not words:
+        return ""
+    return " ".join(words[i] for i in sorted(words))
+
+
+def query_openalex(query, year_from=None, limit=12):
+    """Query OpenAlex works API and normalize results into study dictionaries."""
+    params = {"search": query, "per-page": str(limit)}
+    if year_from is not None:
+        params["filter"] = f"from_publication_date:{year_from}-01-01"
+    url = "https://api.openalex.org/works?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "BERM-SLR-App/1.0 (mailto:berm-student-project@example.org)"},
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+
+    results = []
+    for work in payload.get("results", []):
+        title = (work.get("display_name") or work.get("title") or "").strip()
+        if not title:
+            continue
+        author_names = []
+        for authorship in work.get("authorships") or []:
+            name = (authorship.get("author") or {}).get("display_name")
+            if name:
+                author_names.append(name.strip())
+        authors = ", ".join(author_names)[:500]
+        year = work.get("publication_year")
+        if not isinstance(year, int) or year < 1000 or year > 2100:
+            year = None
+        abstract = reconstruct_openalex_abstract(work.get("abstract_inverted_index"))
+        doi = (work.get("doi") or "").strip()
+        venue = (((work.get("primary_location") or {}).get("source") or {}).get("display_name") or "").strip()
+        landing = ((work.get("primary_location") or {}).get("landing_page_url") or "").strip()
+        source = (doi or landing or venue)[:500]
+        results.append(
+            {
+                "title": title[:500],
+                "authors": authors,
+                "year": year,
+                "abstract": abstract,
+                "source": source,
+                "venue": venue,
+                "cited_by_count": work.get("cited_by_count") or 0,
+            }
+        )
+    return results
+
+
+@login_required
+def literature_search(request, pk):
+    review = get_review_for_member(request.user, pk)
+    q = request.GET.get("q", "").strip()
+    year_raw = request.GET.get("year_from", "").strip()
+    year_from = None
+    search_error = ""
+    results = []
+
+    if year_raw:
+        try:
+            year_from = clean_optional_year(year_raw)
+        except ValidationError:
+            search_error = "Enter a valid start year between 1000 and 2100."
+
+    if q and not search_error:
+        try:
+            results = query_openalex(q, year_from=year_from)
+        except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+            search_error = "Could not reach OpenAlex right now. Check your internet connection or use CSV/BibTeX/RIS import."
+
+    existing_titles = {t.strip().lower() for t in review.studies.values_list("title", flat=True)}
+    existing_sources = {s.strip().lower() for s in review.studies.values_list("source", flat=True) if s.strip()}
+    for item in results:
+        norm_title = item["title"].strip().lower()
+        norm_source = item["source"].strip().lower()
+        item["already_added"] = norm_title in existing_titles or (bool(norm_source) and norm_source in existing_sources)
+
+    context = review_context(request.user, review, "search")
+    context["q"] = q
+    context["year_from"] = year_raw
+    context["results"] = results
+    context["search_error"] = search_error
+    return render(request, "reviews/literature_search.html", context)
+
+
+@login_required
+@require_POST
+def literature_search_add(request, pk):
+    review = get_review_for_member(request.user, pk)
+    require_contributor(request.user, review)
+
+    title = request.POST.get("title", "").strip()[:500]
+    authors = request.POST.get("authors", "").strip()[:500]
+    abstract = request.POST.get("abstract", "").strip()
+    source = request.POST.get("source", "").strip()[:500]
+    try:
+        year = clean_optional_year(request.POST.get("year", ""))
+    except ValidationError:
+        year = None
+
+    if not title:
+        messages.error(request, "Cannot add a study without a title.")
+    else:
+        dup_titles = {t.strip().lower() for t in review.studies.values_list("title", flat=True)}
+        dup_sources = {s.strip().lower() for s in review.studies.values_list("source", flat=True) if s.strip()}
+        if title.lower() in dup_titles or (source and source.lower() in dup_sources):
+            messages.info(request, "That study is already in this review.")
+        else:
+            Study.objects.create(
+                review=review,
+                title=title,
+                authors=authors,
+                year=year,
+                abstract=abstract,
+                source=source,
+            )
+            messages.success(request, f'Added "{title}" to this review.')
+
+    next_params = {}
+    if request.POST.get("q"):
+        next_params["q"] = request.POST["q"]
+    if request.POST.get("year_from"):
+        next_params["year_from"] = request.POST["year_from"]
+    target = reverse("reviews:literature_search", args=[review.pk])
+    if next_params:
+        target += "?" + urllib.parse.urlencode(next_params)
+    return redirect(target)

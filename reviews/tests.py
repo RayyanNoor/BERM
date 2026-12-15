@@ -1,10 +1,16 @@
+import csv
+import io
+import json
+import urllib.error
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
-from reviews.models import DataExtraction, Review, ReviewMember, Study
+from reviews.models import DataExtraction, Review, ReviewMember, Study, Supervision
 
 
 class WorkflowTests(TestCase):
@@ -12,6 +18,160 @@ class WorkflowTests(TestCase):
         call_command("seed_demo")
         self.review = Review.objects.get(title="Screen time and adolescent sleep")
         self.client.login(username="demo", password="demo12345")
+
+    def test_supervisor_requests_changes_and_screener_responds(self):
+        study = self.review.studies.filter(status=Study.Status.INCLUDED).first()
+        oversight = reverse("reviews:oversight", args=[self.review.pk])
+        edit = reverse("reviews:supervisor_feedback", args=[self.review.pk, study.pk])
+        request = {"outcome": "changes_requested", "rationale": "Explain the sample selection."}
+        self.assertEqual(self.client.post(edit, request).status_code, 403)
+
+        self.client.login(username="supervisor", password="super12345")
+        self.assertRedirects(self.client.post(edit, request), oversight)
+        feedback = study.supervisor_feedback.get()
+        respond = reverse("reviews:feedback_respond", args=[self.review.pk, feedback.pk])
+        self.assertEqual(self.client.post(respond, {"response": "Updated."}).status_code, 403)
+        self.assertContains(self.client.get(oversight, {"filter": "outstanding"}), request["rationale"])
+
+        screener = User.objects.create_user(username="feedback-screener")
+        ReviewMember.objects.create(review=self.review, user=screener)
+        self.client.force_login(screener)
+        self.assertRedirects(self.client.post(respond, {"response": "Added sample details."}), oversight)
+        feedback.refresh_from_db()
+        self.assertEqual(feedback.responded_by, screener)
+        self.assertContains(self.client.get(oversight), "Awaiting follow-up from supervisor")
+
+        self.client.login(username="supervisor", password="super12345")
+        self.assertRedirects(self.client.post(edit, {"outcome": "endorsed", "rationale": "Details clarified."}), oversight)
+        self.assertContains(self.client.get(oversight), "Added sample details.")
+        self.assertNotContains(self.client.get(oversight, {"filter": "outstanding"}), study.title)
+        self.assertEqual(study.supervisor_feedback.count(), 1)
+        study.refresh_from_db()
+        self.assertEqual(study.status, Study.Status.INCLUDED)
+
+    def test_oversight_queues_are_personal_and_follow_current_assignments(self):
+        study = self.review.studies.filter(status=Study.Status.INCLUDED).first()
+        owner = self.review.owner
+        first = User.objects.get(username="supervisor")
+        second = User.objects.create_user(username="second-supervisor")
+        screener = User.objects.create_user(username="team-screener")
+        ReviewMember.objects.create(review=self.review, user=screener)
+        second_link = Supervision.objects.create(student=screener, supervisor=second)
+        Supervision.objects.create(student=owner, supervisor=second)
+        Supervision.objects.create(student=owner, supervisor=screener)
+        oversight = reverse("reviews:oversight", args=[self.review.pk])
+        edit = reverse("reviews:supervisor_feedback", args=[self.review.pk, study.pk])
+        self.client.force_login(first)
+        self.assertRedirects(self.client.post(edit, {
+            "outcome": "changes_requested", "rationale": "Clarify the inclusion rationale.",
+        }), oversight)
+        self.assertNotContains(self.client.get(oversight, {"filter": "unreviewed"}), study.title)
+
+        self.client.force_login(second)
+        self.assertContains(self.client.get(oversight, {"filter": "unreviewed"}), study.title)
+        self.assertNotContains(self.client.get(oversight, {"filter": "outstanding"}), study.title)
+        self.assertRedirects(self.client.post(edit, {"outcome": "endorsed", "rationale": "Looks good."}), oversight)
+        feedback = study.supervisor_feedback.get(supervisor=first)
+        respond = reverse("reviews:feedback_respond", args=[self.review.pk, feedback.pk])
+
+        self.client.force_login(owner)
+        self.assertContains(self.client.get(oversight), "2 of 2 assigned supervisors")
+        self.assertNotContains(self.client.get(oversight, {"filter": "unreviewed"}), study.title)
+        self.assertRedirects(self.client.post(respond, {"response": "Updated by the team."}), oversight)
+        self.client.force_login(screener)
+        self.assertEqual(self.client.post(respond, {"response": "Replace the owner's response."}).status_code, 403)
+
+        self.client.force_login(first)
+        self.assertContains(self.client.get(oversight, {"filter": "follow_up"}), study.title)
+        self.client.force_login(second)
+        self.assertNotContains(self.client.get(oversight, {"filter": "follow_up"}), study.title)
+
+        second_link.delete()
+        self.assertEqual(self.client.get(oversight).status_code, 200)
+        Supervision.objects.filter(student=owner, supervisor=second).delete()
+        self.assertEqual(self.client.get(oversight).status_code, 403)
+        self.client.force_login(owner)
+        self.assertContains(self.client.get(oversight), "1 of 1 assigned supervisors")
+        self.assertContains(self.client.get(oversight), "Previous feedback.")
+        Supervision.objects.filter(student=owner, supervisor=first).delete()
+        self.assertContains(self.client.get(oversight), "No supervisors are assigned")
+        self.assertNotContains(self.client.get(oversight, {"filter": "outstanding"}), study.title)
+        self.assertEqual(self.client.post(respond, {"response": "Late response."}).status_code, 404)
+
+    def test_evidence_flags_disagreements_and_keeps_appraisals_per_reviewer(self):
+        study = self.review.studies.filter(status=Study.Status.INCLUDED).first()
+        matrix = reverse("reviews:evidence", args=[self.review.pk])
+        edit = reverse("reviews:appraisal_edit", args=[self.review.pk, study.pk])
+        ratings = {"design": "adequate", "bias": "unclear", "reporting": "adequate", "rationale": "Limited detail."}
+        self.assertContains(self.client.get(edit), "Your quality appraisal")
+        self.assertRedirects(self.client.post(edit, ratings), matrix)
+        self.assertContains(self.client.get(matrix, {"filter": "needs_review"}), study.title)
+
+        screener = User.objects.create_user(username="second-reviewer")
+        ReviewMember.objects.create(review=self.review, user=screener)
+        self.client.force_login(screener)
+        self.assertRedirects(self.client.post(edit, {**ratings, "bias": "concern"}), matrix)
+        self.assertContains(self.client.get(matrix, {"filter": "disagreements"}), "Reviewers disagree on bias control.")
+        self.assertNotContains(self.client.get(matrix, {"filter": "needs_review"}), study.title)
+
+        self.assertRedirects(self.client.post(edit, ratings), matrix)
+        self.assertEqual(study.appraisals.count(), 2)
+        self.assertNotContains(self.client.get(matrix, {"filter": "disagreements"}), study.title)
+        self.client.post(edit, {**ratings, "bias": "invalid"})
+        self.assertEqual(study.appraisals.get(reviewer=screener).bias, "unclear")
+        excluded = self.review.studies.get(status=Study.Status.EXCLUDED)
+        self.assertEqual(self.client.post(
+            reverse("reviews:appraisal_edit", args=[self.review.pk, excluded.pk]), ratings,
+        ).status_code, 404)
+
+        self.client.login(username="supervisor", password="super12345")
+        self.assertContains(self.client.get(matrix), "Limited detail.")
+        self.assertEqual(self.client.post(edit, ratings).status_code, 403)
+
+    def test_decision_history_records_changes_and_is_readable_by_supervisor(self):
+        study = self.review.studies.get(status=Study.Status.PENDING)
+        url = reverse("reviews:screening", args=[self.review.pk])
+        self.client.post(url, {"study_id": study.pk, "action": "excluded"})
+        self.assertFalse(study.decisions.exists())
+        self.client.post(url, {
+            "study_id": study.pk, "action": "excluded", "exclusion_reason": "Wrong population",
+        })
+        self.client.post(url, {"study_id": study.pk, "action": "included"})
+        latest, earlier = study.decisions.all()
+        self.assertEqual(latest.previous_status, Study.Status.EXCLUDED)
+        self.assertEqual(latest.status, Study.Status.INCLUDED)
+        self.assertEqual(earlier.previous_status, Study.Status.PENDING)
+        self.assertEqual(earlier.exclusion_reason, "Wrong population")
+        self.assertEqual(earlier.reviewer.username, "demo")
+        study.refresh_from_db()
+        self.assertEqual(study.status, Study.Status.INCLUDED)
+        self.assertEqual(study.exclusion_reason, "")
+
+        self.client.login(username="supervisor", password="super12345")
+        response = self.client.get(url, {"study": study.pk})
+        self.assertContains(response, "Decision history")
+        self.assertContains(response, "Wrong population")
+        self.assertEqual(self.client.post(url, {"study_id": study.pk, "action": "maybe"}).status_code, 403)
+        self.assertEqual(study.decisions.count(), 2)
+
+    def test_summary_export_is_filtered_and_review_scoped(self):
+        included = self.review.studies.filter(status=Study.Status.INCLUDED).first()
+        included.title = "=1+1"
+        included.save(update_fields=["title"])
+        url = reverse("reviews:summary_export", args=[self.review.pk])
+        response = self.client.get(url, {"status": "included"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment", response["Content-Disposition"])
+        rows = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(row["Status"] == "Included" for row in rows))
+        self.assertEqual(rows[0]["Title"], "'=1+1")
+        self.assertTrue(rows[0]["Methodology"])
+        self.client.login(username="supervisor", password="super12345")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        outsider = User.objects.create_user(username="outsider")
+        self.client.force_login(outsider)
+        self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_seed_and_pages(self):
         response = self.client.get(reverse("reviews:dashboard"))
@@ -295,7 +455,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(self.review.studies.get(title="Valid paper").abstract, "Two\nlines")
         self.assertTrue(self.review.studies.filter(title="Title").exists())
 
-    def test_supervisor_can_read_and_comment_only(self):
+    def test_supervisor_can_comment_and_cannot_change_studies(self):
         from reviews.models import ReviewComment, Supervision
 
         self.client.logout()
@@ -380,3 +540,126 @@ class WorkflowTests(TestCase):
         removed = self.client.post(reverse("reviews:review_delete", args=[extra.pk]))
         self.assertRedirects(removed, reverse("reviews:dashboard"))
         self.assertFalse(Review.objects.filter(pk=extra.pk).exists())
+
+
+    def test_bibtex_ris_import_and_duplicate_skipping(self):
+        bib = SimpleUploadedFile(
+            "refs.bib",
+            (
+                "@article{hale2018,\n"
+                "  title={Blue Light and Sleep Quality},\n"
+                "  author={Hale, L. and Guan, S.},\n"
+                "  year={2018},\n"
+                "  doi={10.1000/bib.1}\n"
+                "}\n"
+                "@article{dup2018,\n"
+                "  title={Blue Light and Sleep Quality},\n"
+                "  author={Hale, L.},\n"
+                "  year={2018}\n"
+                "}\n"
+            ).encode("utf-8"),
+            content_type="text/plain",
+        )
+        res_bib = self.client.post(
+            reverse("reviews:study_import", args=[self.review.pk]),
+            {"csv_file": bib, "skip_duplicates": True},
+        )
+        self.assertRedirects(res_bib, reverse("reviews:review_detail", args=[self.review.pk]))
+        self.assertEqual(self.review.studies.filter(title="Blue Light and Sleep Quality").count(), 1)
+
+        ris = SimpleUploadedFile(
+            "refs.ris",
+            (
+                "TY  - JOUR\n"
+                "TI  - Circadian Timing in Teens\n"
+                "AU  - Doe, J.\n"
+                "PY  - 2021\n"
+                "DO  - 10.1000/ris.1\n"
+                "ER  -\n"
+            ).encode("utf-8"),
+            content_type="text/plain",
+        )
+        res_ris = self.client.post(
+            reverse("reviews:study_import", args=[self.review.pk]),
+            {"csv_file": ris, "skip_duplicates": True},
+        )
+        self.assertRedirects(res_ris, reverse("reviews:review_detail", args=[self.review.pk]))
+        self.assertTrue(self.review.studies.filter(title="Circadian Timing in Teens", year=2021).exists())
+
+    def test_study_search_filter(self):
+        filtered = self.client.get(
+            reverse("reviews:review_detail", args=[self.review.pk]),
+            {"q": "smartphone", "status": Study.Status.PENDING},
+        )
+        self.assertEqual(filtered.status_code, 200)
+        self.assertContains(filtered, "Evening smartphone use")
+
+
+    def test_literature_search_and_add_from_openalex(self):
+        mock_payload = {
+            "results": [
+                {
+                    "display_name": "Screen exposure and circadian rhythm in teens",
+                    "authorships": [{"author": {"display_name": "Alice Smith"}}],
+                    "publication_year": 2022,
+                    "abstract_inverted_index": {"Teen": [0], "sleep": [1], "study.": [2]},
+                    "doi": "https://doi.org/10.1000/openalex.1",
+                    "cited_by_count": 14,
+                    "primary_location": {"source": {"display_name": "Sleep Health"}},
+                }
+            ]
+        }
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(mock_payload).encode("utf-8")
+
+        with patch("urllib.request.urlopen", return_value=FakeResponse()):
+            res = self.client.get(
+                reverse("reviews:literature_search", args=[self.review.pk]),
+                {"q": "circadian teens", "year_from": "2020"},
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Screen exposure and circadian rhythm in teens")
+        self.assertContains(res, "Teen sleep study.")
+
+        add_res = self.client.post(
+            reverse("reviews:literature_search_add", args=[self.review.pk]),
+            {
+                "title": "Screen exposure and circadian rhythm in teens",
+                "authors": "Alice Smith",
+                "year": "2022",
+                "abstract": "Teen sleep study.",
+                "source": "https://doi.org/10.1000/openalex.1",
+                "q": "circadian teens",
+            },
+        )
+        self.assertEqual(add_res.status_code, 302)
+        self.assertTrue(
+            self.review.studies.filter(
+                title="Screen exposure and circadian rhythm in teens",
+                year=2022,
+            ).exists()
+        )
+
+        with patch("urllib.request.urlopen", return_value=FakeResponse()):
+            res_after = self.client.get(
+                reverse("reviews:literature_search", args=[self.review.pk]),
+                {"q": "circadian teens"},
+            )
+        self.assertContains(res_after, "Already in review")
+
+    def test_literature_search_handles_network_error(self):
+        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+            res = self.client.get(
+                reverse("reviews:literature_search", args=[self.review.pk]),
+                {"q": "sleep"},
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Could not reach OpenAlex")

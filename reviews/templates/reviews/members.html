@@ -2,6 +2,8 @@
 {% block title %}Members · BERM{% endblock %}
 {% block content %}
   {% include "reviews/_review_header.html" %}
+  {% url 'reviews:review_detail' review.pk as back_url %}
+  {% include "reviews/_back_button.html" with back_label="studies" %}
   <div class="grid gap-6 lg:grid-cols-3">
     <section class="rounded-lg border border-gray-200 bg-white lg:col-span-2">
       <h2 class="border-b border-gray-200 px-4 py-3 text-sm font-semibold">People on this review</h2>

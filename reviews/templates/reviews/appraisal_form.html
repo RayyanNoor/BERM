@@ -1,0 +1,26 @@
+{% extends "reviews/base.html" %}
+{% block title %}Quality appraisal · BERM{% endblock %}
+{% block content %}
+  {% include "reviews/_review_header.html" %}
+  {% url 'reviews:evidence' review.pk as back_url %}
+  {% include "reviews/_back_button.html" with back_label="evidence" %}
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="rounded-lg border border-gray-200 bg-white p-4">
+      <h2 class="text-lg font-semibold">{{ study.title }}</h2>
+      <p class="mt-2 text-sm text-gray-600">{{ study.authors }}{% if study.year %} &middot; {{ study.year }}{% endif %}</p>
+      <p class="mt-2 text-sm">Source: {% include "reviews/_source.html" %}</p>
+      <h3 class="mt-4 font-medium">Abstract</h3>
+      <p class="mt-1 whitespace-pre-wrap text-sm text-gray-700">{{ study.abstract|default:"No abstract recorded." }}</p>
+    </section>
+    <form method="post" class="rounded-lg border border-gray-200 bg-white p-4">
+      <h2 class="mb-3 text-lg font-semibold">Your quality appraisal</h2>
+      <p class="mb-3 text-sm text-gray-600">Choose Unclear when the available evidence is insufficient to judge a criterion.</p>
+      {% csrf_token %}
+      {% include "reviews/_form_fields.html" %}
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button type="submit" class="berm-btn berm-btn-primary">Save appraisal</button>
+        <a class="berm-btn" href="{% url 'reviews:evidence' review.pk %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

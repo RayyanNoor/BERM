@@ -1,62 +1,147 @@
 {% extends "reviews/base.html" %}
-{% block title %}BERM{% endblock %}
+{% block title %}BERM · Systematic Literature Review{% endblock %}
 {% block page %}
 <div class="flex min-h-screen flex-col">
-  <div class="berm-hero relative flex-1 overflow-hidden">
-    <header class="relative z-10 px-4 pt-5">
-      <div class="berm-nav mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-md px-3 py-2 pl-4">
+  <div class="berm-hero-wash flex-1">
+    <header class="sticky top-0 z-30 px-4 pt-3">
+      <div class="berm-nav mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-lg px-4 py-2">
         <a href="{% url 'reviews:dashboard' %}" class="berm-brand flex items-center gap-2 text-sm font-semibold">
           {% include "reviews/_logo.html" %}
           BERM
         </a>
         <div class="flex items-center gap-2">
           {% include "reviews/_theme_toggle.html" %}
-          <a href="{% url 'register' %}" class="berm-btn">Get started</a>
-          <a href="{% url 'login' %}" class="berm-btn berm-btn-primary">Log in</a>
+          <a href="{% url 'register' %}" class="berm-btn berm-btn-compact">Register</a>
+          <a href="{% url 'login' %}" class="berm-btn berm-btn-primary berm-btn-compact">Sign in</a>
         </div>
       </div>
     </header>
 
-    <section class="relative z-10 mx-auto max-w-4xl px-4 pb-24 pt-16 text-center">
-      <div class="relative mx-auto mb-10 h-56 max-w-xl">
-        <div class="berm-ghost absolute left-8 top-8 h-24 w-28 rounded-2xl"></div>
-        <div class="berm-ghost absolute right-10 top-6 h-24 w-28 rounded-2xl"></div>
-        <div class="absolute left-1/2 top-4 -translate-x-1/2">
-          <svg viewBox="0 0 220 180" class="h-52 w-64">
-            <circle class="berm-stroke" cx="92" cy="78" r="52" fill="none" stroke="#efeaff" stroke-width="8"></circle>
-            <path class="berm-stroke" d="M132 116 L176 162" stroke="#efeaff" stroke-width="10" stroke-linecap="round"></path>
-            <path d="M70 78 h44 M78 66 h28 M78 90 h20" stroke="#8b6cff" stroke-width="4" stroke-linecap="round"></path>
-          </svg>
-        </div>
-        <div class="berm-chip absolute left-6 top-2 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs shadow-lg">
-          <span class="inline-block h-2 w-2 rounded-full bg-violet-400"></span>
-          Focused screening
-        </div>
-        <div class="berm-chip absolute bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full px-3 py-1.5 text-xs shadow-lg">
-          <span class="inline-block h-2 w-2 rounded-full bg-violet-400"></span>
-          Clear decisions
+    <section class="mx-auto max-w-5xl px-4 pb-20 pt-14">
+      <div class="max-w-3xl">
+        <span class="berm-eyebrow">Systematic Literature Review Workbench</span>
+        <h1 class="mt-3 text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl">
+          Screen faster. Synthesize clearly.
+        </h1>
+        <p class="mt-4 text-base leading-relaxed text-gray-600 sm:text-lg">
+          A dedicated workspace for research teams to import citations, screen studies with full decision history, compare quality appraisals, and share progress with supervisors.
+        </p>
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <a href="{% url 'register' %}" class="berm-btn berm-btn-primary">Create workspace</a>
+          <a href="{% url 'login' %}" class="berm-btn">Sign in to demo</a>
         </div>
       </div>
 
-      <h1 class="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-        Precision literature review<br>for a student research team
-      </h1>
-      <p class="berm-lead mx-auto mt-5 max-w-2xl text-base text-slate-400 sm:text-lg">
-        BERM keeps criteria, screening decisions, extracted findings, and supervisor comments in one review.
-      </p>
-      <a href="{% url 'register' %}" class="berm-btn berm-btn-primary mt-8">Get started</a>
+      <div class="berm-panel mt-12 overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2.5">
+          <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Workspace preview">
+            <button type="button" class="berm-pill is-active" data-preview-tab="screen" role="tab" aria-selected="true">Screening Queue</button>
+            <button type="button" class="berm-pill" data-preview-tab="import" role="tab" aria-selected="false">CSV · BibTeX · RIS</button>
+            <button type="button" class="berm-pill" data-preview-tab="evidence" role="tab" aria-selected="false">Evidence &amp; Summary</button>
+          </div>
+          <span class="tabular-nums text-xs text-gray-500">Interactive preview</span>
+        </div>
+
+        <div class="p-5 sm:p-6">
+          <div data-preview-panel="screen">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span id="demo-status-pill" class="study-status px-2.5 py-0.5 text-xs font-medium">Pending</span>
+                <span class="tabular-nums text-xs text-gray-500">Study 1 of 5</span>
+              </div>
+              <span class="text-xs text-gray-500">Try clicking a decision below</span>
+            </div>
+            <h2 class="mt-3 text-lg font-semibold text-gray-900">Evening smartphone use and adolescent sleep onset</h2>
+            <p class="mt-1 text-xs text-gray-500">Hale L, Guan S · 2018 · DOI: 10.1000/demo.sleep.1</p>
+            <p class="mt-3 rounded-md bg-slate-50 p-3 text-sm leading-relaxed text-gray-700">
+              Cross-sectional survey of 320 high-school students measuring bedtime screen exposure, sleep latency, and next-day fatigue across school nights.
+            </p>
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" class="berm-btn berm-btn-primary berm-btn-compact" data-demo-decision="Included" data-demo-cls="study-status-included">
+                Include <span class="berm-kbd">I</span>
+              </button>
+              <button type="button" class="berm-btn berm-btn-danger berm-btn-compact" data-demo-decision="Excluded" data-demo-cls="study-status-excluded">
+                Exclude <span class="berm-kbd">E</span>
+              </button>
+              <button type="button" class="berm-btn berm-btn-compact" data-demo-decision="Maybe" data-demo-cls="study-status-maybe">
+                Maybe <span class="berm-kbd">M</span>
+              </button>
+            </div>
+          </div>
+
+          <div data-preview-panel="import" hidden>
+            <h2 class="text-base font-semibold text-gray-900">Multi-format ingestion with duplicate checks</h2>
+            <p class="mt-1 text-sm text-gray-600">Upload exports straight from Google Scholar, IEEE Xplore, Scopus, or Zotero. Matching titles and DOIs are flagged and skipped automatically.</p>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+              <div class="rounded-md border border-gray-200 bg-slate-50 p-3 text-xs">
+                <p class="font-semibold text-gray-900">CSV (.csv)</p>
+                <p class="mt-1 text-gray-600">Structured 5-column import with row-level validation.</p>
+              </div>
+              <div class="rounded-md border border-gray-200 bg-slate-50 p-3 text-xs">
+                <p class="font-semibold text-gray-900">BibTeX (.bib)</p>
+                <p class="mt-1 text-gray-600">Parses @article / @inproceedings entries, DOIs, and abstracts.</p>
+              </div>
+              <div class="rounded-md border border-gray-200 bg-slate-50 p-3 text-xs">
+                <p class="font-semibold text-gray-900">RIS (.ris)</p>
+                <p class="mt-1 text-gray-600">Standard tagged format from PubMed, Scopus, and Web of Science.</p>
+              </div>
+            </div>
+          </div>
+
+          <div data-preview-panel="evidence" hidden>
+            <h2 class="text-base font-semibold text-gray-900">Real-time progress, appraisal disagreements &amp; CSV export</h2>
+            <p class="mt-1 text-sm text-gray-600">Track screening completion, compare independent quality appraisals across reviewers, and collect supervisor endorsements.</p>
+            <div class="mt-4 space-y-3">
+              <div>
+                <div class="flex justify-between text-xs text-gray-600">
+                  <span>Screening completion</span>
+                  <span class="tabular-nums font-medium">80%</span>
+                </div>
+                <div class="berm-meter-track mt-1.5"><div class="berm-meter-fill" style="width: 80%;"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs text-gray-600">
+                  <span>Data extraction</span>
+                  <span class="tabular-nums font-medium">67%</span>
+                </div>
+                <div class="berm-meter-track mt-1.5"><div class="berm-meter-fill" style="width: 67%;"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
   {% include "reviews/_footer.html" %}
 </div>
 <style>
-  .berm-hero {
-    background-color: #070b1c;
-    background-image:
-      linear-gradient(rgba(130, 150, 255, 0.07) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(130, 150, 255, 0.07) 1px, transparent 1px),
-      radial-gradient(circle at 50% 30%, rgba(109, 77, 255, 0.22), transparent 42%);
-    background-size: 72px 72px, 72px 72px, auto;
+  .berm-hero-wash {
+    background-image: radial-gradient(ellipse 75% 45% at 15% 0%, var(--accent-soft), transparent 70%);
   }
 </style>
+<script>
+  (() => {
+    const tabs = Array.from(document.querySelectorAll("[data-preview-tab]"));
+    const panels = Array.from(document.querySelectorAll("[data-preview-panel]"));
+    tabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        const target = tab.dataset.previewTab;
+        tabs.forEach(t => {
+          const active = t === tab;
+          t.classList.toggle("is-active", active);
+          t.setAttribute("aria-selected", String(active));
+        });
+        panels.forEach(p => { p.hidden = p.dataset.previewPanel !== target; });
+      });
+    });
+
+    const pill = document.getElementById("demo-status-pill");
+    document.querySelectorAll("[data-demo-decision]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        pill.textContent = btn.dataset.demoDecision;
+        pill.className = "study-status px-2.5 py-0.5 text-xs font-medium " + btn.dataset.demoCls;
+      });
+    });
+  })();
+</script>
 {% endblock %}

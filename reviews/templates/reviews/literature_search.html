@@ -1,0 +1,139 @@
+{% extends "reviews/base.html" %}
+{% block title %}Literature Search · {{ review.title }} · BERM{% endblock %}
+{% block content %}
+  {% include "reviews/_review_header.html" %}
+
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h2 class="text-lg font-semibold text-gray-900">Live Literature Search</h2>
+      <p class="mt-0.5 text-sm text-gray-600">Search published papers via OpenAlex and import selected records directly into this review.</p>
+    </div>
+  </div>
+
+  <form id="openalex-search-form" method="get" class="berm-filter-bar mb-3">
+    <input
+      id="openalex-query-input"
+      type="search"
+      name="q"
+      value="{{ q }}"
+      placeholder="Search keywords, topics, authors, or DOIs…"
+      class="berm-filter-input"
+      required
+    >
+    <input
+      type="number"
+      name="year_from"
+      value="{{ year_from }}"
+      min="1000"
+      max="2100"
+      placeholder="From year"
+      aria-label="From publication year"
+      class="berm-filter-select w-32 tabular-nums"
+    >
+    <button id="openalex-search-btn" type="submit" class="berm-btn berm-btn-primary">Search OpenAlex</button>
+  </form>
+
+  <div class="mb-6 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+    <span>Try:</span>
+    <button type="button" class="berm-pill" data-quick-query="smartphone adolescent sleep">smartphone adolescent sleep</button>
+    <button type="button" class="berm-pill" data-quick-query="machine learning systematic review screening">machine learning systematic review screening</button>
+    <button type="button" class="berm-pill" data-quick-query="social media anxiety youth">social media anxiety youth</button>
+  </div>
+
+  {% if search_error %}
+    <div class="berm-toast mb-6 bg-red-50 text-red-800">
+      <span>{{ search_error }}</span>
+    </div>
+  {% endif %}
+
+  {% if q and not search_error %}
+    <p class="tabular-nums mb-3 text-xs text-gray-500">
+      {{ results|length }} result{{ results|length|pluralize }} from OpenAlex for “{{ q }}”{% if year_from %} since {{ year_from }}{% endif %}
+    </p>
+
+    {% if results %}
+      <div class="space-y-3">
+        {% for item in results %}
+          <article class="berm-panel p-5">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="min-w-0 flex-1">
+                <h3 class="text-base font-semibold text-gray-900">{{ item.title }}</h3>
+                <p class="mt-1 text-sm text-gray-600">
+                  {{ item.authors|default:"Authors not listed" }}
+                  {% if item.year %} · <span class="tabular-nums">{{ item.year }}</span>{% endif %}
+                  {% if item.venue %} · {{ item.venue }}{% endif %}
+                </p>
+                <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-gray-500">
+                  <span class="tabular-nums">Cited by {{ item.cited_by_count }}</span>
+                  {% if item.source %}
+                    {% if item.source|slice:":4" == "http" %}
+                      <a href="{{ item.source }}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline">{{ item.source }}</a>
+                    {% else %}
+                      <span>{{ item.source }}</span>
+                    {% endif %}
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="shrink-0">
+                {% if item.already_added %}
+                  <span class="study-status study-status-included inline-block px-3 py-1 text-xs font-medium">Already in review</span>
+                {% elif can_contribute %}
+                  <form method="post" action="{% url 'reviews:literature_search_add' review.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="title" value="{{ item.title }}">
+                    <input type="hidden" name="authors" value="{{ item.authors }}">
+                    <input type="hidden" name="year" value="{{ item.year|default_if_none:'' }}">
+                    <input type="hidden" name="abstract" value="{{ item.abstract }}">
+                    <input type="hidden" name="source" value="{{ item.source }}">
+                    <input type="hidden" name="q" value="{{ q }}">
+                    <input type="hidden" name="year_from" value="{{ year_from }}">
+                    <button type="submit" class="berm-btn berm-btn-primary berm-btn-compact">+ Add to review</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+
+            {% if item.abstract %}
+              <details class="mt-3 text-sm">
+                <summary class="cursor-pointer text-xs font-medium text-indigo-600 hover:underline">Read abstract</summary>
+                <p class="mt-2 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-xs leading-relaxed text-gray-700">{{ item.abstract }}</p>
+              </details>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="berm-panel border-dashed p-8 text-center text-sm text-gray-600">
+        No works matched that query. Try broader keywords or remove the year filter.
+      </div>
+    {% endif %}
+  {% elif not q %}
+    <div class="berm-panel border-dashed p-8 text-center text-sm text-gray-600">
+      Enter keywords above to search OpenAlex and import studies into <strong>{{ review.title }}</strong>.
+    </div>
+  {% endif %}
+
+  <script>
+    (() => {
+      const form = document.getElementById("openalex-search-form");
+      const input = document.getElementById("openalex-query-input");
+      const btn = document.getElementById("openalex-search-btn");
+      document.querySelectorAll("[data-quick-query]").forEach(chip => {
+        chip.addEventListener("click", () => {
+          input.value = chip.dataset.quickQuery;
+          btn.textContent = "Searching…";
+          form.submit();
+        });
+      });
+      if (form && btn) {
+        form.addEventListener("submit", () => {
+          if (input.value.trim()) {
+            btn.textContent = "Searching…";
+            btn.disabled = true;
+          }
+        });
+      }
+    })();
+  </script>
+{% endblock %}

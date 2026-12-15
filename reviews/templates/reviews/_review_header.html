@@ -1,16 +1,16 @@
 <div class="mb-6">
-  <div class="flex flex-wrap items-start justify-between gap-3">
+  <div class="flex flex-wrap items-start justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-semibold text-gray-900">{{ review.title }}</h1>
+      <h1 class="font-editorial text-2xl font-semibold text-gray-900 sm:text-3xl">{{ review.title }}</h1>
       {% if review.description %}
-        <p class="mt-1 max-w-3xl text-sm text-gray-600">{{ review.description }}</p>
+        <p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-gray-600">{{ review.description }}</p>
       {% endif %}
       <p class="mt-2 text-xs text-gray-500">
-        Owner {{ review.owner.username }} · Created {{ review.created_at|date:"N j, Y" }}
+        Curated by <span class="font-medium text-gray-700">{{ review.owner.username }}</span> · Created {{ review.created_at|date:"N j, Y" }}
       </p>
       {% if supervisor_only %}
         <p class="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          You are viewing this review as a supervisor. You can read the work and leave comments. The student still screens, extracts, and edits.
+          You are viewing this review as a supervisor. Use Oversight to endorse included studies or request changes from the review team.
         </p>
       {% endif %}
     </div>
@@ -24,12 +24,15 @@
       </div>
     {% endif %}
   </div>
-  <nav class="mt-4 flex flex-wrap gap-1 border-b border-gray-200">
-    <a href="{% url 'reviews:review_detail' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'studies' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Studies</a>
-    <a href="{% url 'reviews:screening' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'screening' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Screening</a>
-    <a href="{% url 'reviews:extraction' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'extraction' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Data Extraction</a>
-    <a href="{% url 'reviews:summary' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'summary' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Summary</a>
-    <a href="{% url 'reviews:members' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'members' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Members</a>
-    <a href="{% url 'reviews:comments' review.pk %}" class="border-b-2 px-3 py-2 text-sm font-medium {% if active_tab == 'comments' %}border-indigo-600 text-indigo-700{% else %}border-transparent text-gray-600 hover:text-gray-900{% endif %}">Comments{% if comment_count %} ({{ comment_count }}){% endif %}</a>
+  <nav class="mt-5 flex flex-wrap gap-1 border-b border-gray-200">
+    <a href="{% url 'reviews:review_detail' review.pk %}" class="berm-tab {% if active_tab == 'studies' %}berm-tab--active{% endif %}">Studies</a>
+    <a href="{% url 'reviews:literature_search' review.pk %}" class="berm-tab {% if active_tab == 'search' %}berm-tab--active{% endif %}">Literature Search</a>
+    <a href="{% url 'reviews:screening' review.pk %}" class="berm-tab {% if active_tab == 'screening' %}berm-tab--active{% endif %}">Screening</a>
+    <a href="{% url 'reviews:extraction' review.pk %}" class="berm-tab {% if active_tab == 'extraction' %}berm-tab--active{% endif %}">Data Extraction</a>
+    <a href="{% url 'reviews:evidence' review.pk %}" class="berm-tab {% if active_tab == 'evidence' %}berm-tab--active{% endif %}">Evidence</a>
+    <a href="{% url 'reviews:oversight' review.pk %}" class="berm-tab {% if active_tab == 'oversight' %}berm-tab--active{% endif %}">Oversight</a>
+    <a href="{% url 'reviews:summary' review.pk %}" class="berm-tab {% if active_tab == 'summary' %}berm-tab--active{% endif %}">Summary</a>
+    <a href="{% url 'reviews:members' review.pk %}" class="berm-tab {% if active_tab == 'members' %}berm-tab--active{% endif %}">Members</a>
+    <a href="{% url 'reviews:comments' review.pk %}" class="berm-tab {% if active_tab == 'comments' %}berm-tab--active{% endif %}">Comments{% if comment_count %} <span class="tabular-nums">({{ comment_count }})</span>{% endif %}</a>
   </nav>
 </div>

@@ -12,7 +12,7 @@
         <span class="review-seg review-seg-maybe" style="width: {% widthratio row.maybe row.total 100 %}%"></span>
       {% endif %}
     </div>
-    <p class="mt-2.5 text-xs text-gray-500">{{ row.screened }} of {{ row.total }} screened · {{ row.included }} included</p>
+    <p class="tabular-nums mt-2.5 text-xs text-gray-500">{{ row.screened }} of {{ row.total }} screened · {{ row.included }} included</p>
   </a>
   {% if show_delete and row.role == "Owner" %}
     <form method="post" action="{% url 'reviews:review_delete' row.review.pk %}" class="review-card-delete" data-delete-confirm="Delete {{ row.review.title }} and all of its studies?">
