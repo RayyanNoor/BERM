@@ -3,7 +3,6 @@
 {% block content %}
   <div class="berm-panel mx-auto mt-6 max-w-md p-7">
     <h1 class="font-editorial text-2xl font-semibold">Sign in</h1>
-    <p class="mt-1.5 text-xs text-gray-500">Demo student: <code class="font-mono">demo</code> / <code class="font-mono">demo12345</code> · Supervisor: <code class="font-mono">supervisor</code> / <code class="font-mono">super12345</code></p>
     <form method="post" class="mt-4">
       {% csrf_token %}
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
