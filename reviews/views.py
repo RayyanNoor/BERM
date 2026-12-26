@@ -751,7 +751,12 @@ def extraction_edit(request, pk, study_pk):
     else:
         form = ExtractionForm(instance=extraction, initial={"notes": study.notes})
     context = review_context(request.user, review, "extraction")
-    context.update({"study": study, "form": form, "extraction": extraction})
+    context.update({
+        "study": study,
+        "form": form,
+        "extraction": extraction,
+        "has_data": has_extracted_content(study, extraction),
+    })
     return render(request, "reviews/extraction_form.html", context)
 
 

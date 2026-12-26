@@ -663,3 +663,28 @@ class WorkflowTests(TestCase):
             )
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Could not reach OpenAlex")
+
+
+    def test_extraction_rejects_empty_submit_and_shows_preview(self):
+        study = self.review.studies.filter(status=Study.Status.INCLUDED).first()
+        DataExtraction.objects.filter(study=study).delete()
+        study.notes = ""
+        study.save(update_fields=["notes"])
+
+        empty_res = self.client.post(
+            reverse("reviews:extraction_form", args=[self.review.pk, study.pk]),
+            {"sample_size": "  ", "methodology": "", "key_findings": "", "notes": ""},
+        )
+        self.assertEqual(empty_res.status_code, 200)
+        self.assertContains(empty_res, "Enter at least one detail")
+        self.assertFalse(DataExtraction.objects.filter(study=study).exists())
+
+        saved = self.client.post(
+            reverse("reviews:extraction_form", args=[self.review.pk, study.pk]),
+            {"sample_size": "n=320", "key_findings": "Reduced sleep duration"},
+        )
+        self.assertEqual(saved.status_code, 302)
+
+        list_res = self.client.get(reverse("reviews:extraction", args=[self.review.pk]))
+        self.assertContains(list_res, "n=320")
+        self.assertContains(list_res, "Reduced sleep duration")

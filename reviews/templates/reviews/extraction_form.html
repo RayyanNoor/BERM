@@ -14,7 +14,8 @@
     </article>
     <div class="rounded-lg border border-gray-200 bg-white p-5">
       <h2 class="text-lg font-semibold">Extraction</h2>
-      {% if extraction %}
+      <p class="mt-1 text-xs text-gray-500">Record the details you extracted from the paper below, then save.</p>
+      {% if extraction and has_data %}
         <p class="mt-1 text-xs text-gray-500">
           Last saved {{ extraction.updated_at|date:"N j, Y, P" }}{% if extraction.extracted_by %} by {{ extraction.extracted_by.username }}{% endif %}
         </p>

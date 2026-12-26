@@ -2,7 +2,10 @@
 {% block title %}Data extraction · BERM{% endblock %}
 {% block content %}
   {% include "reviews/_review_header.html" %}
-  <h2 class="mb-3 text-lg font-semibold">Included studies</h2>
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-lg font-semibold">Included studies</h2>
+    <a href="{% url 'reviews:summary' review.pk %}?status=included" class="berm-btn berm-btn-compact">View all in Summary</a>
+  </div>
   {% if rows %}
     <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
       <table class="w-full min-w-[720px] text-left text-sm">
@@ -10,26 +13,34 @@
           <tr>
             <th class="px-4 py-2 font-medium">Title</th>
             <th class="px-4 py-2 font-medium">Year</th>
-            <th class="px-4 py-2 font-medium">Extraction</th>
+            <th class="px-4 py-2 font-medium">Status</th>
+            <th class="px-4 py-2 font-medium">Sample size</th>
+            <th class="px-4 py-2 font-medium">Key findings</th>
             <th class="px-4 py-2 font-medium"></th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
           {% for row in rows %}
-            <tr>
+            <tr class="align-top">
               <td class="px-4 py-3 font-medium">
                 <a href="{% url 'reviews:extraction_form' review.pk row.study.pk %}" class="text-indigo-700 hover:underline">{{ row.study.title }}</a>
               </td>
-              <td class="px-4 py-3">{{ row.study.year|default:"—" }}</td>
+              <td class="tabular-nums px-4 py-3">{{ row.study.year|default:"—" }}</td>
               <td class="px-4 py-3">
                 {% if row.has_data %}
-                  <span class="text-green-700">Extracted</span>
+                  <span class="study-status study-status-included inline-block px-2.5 py-0.5 text-xs font-medium">Extracted</span>
                 {% else %}
-                  <span class="text-gray-500">Not extracted yet</span>
+                  <span class="study-status inline-block px-2.5 py-0.5 text-xs font-medium">Not extracted yet</span>
                 {% endif %}
               </td>
+              <td class="px-4 py-3 text-gray-700">
+                {% if row.has_data %}{{ row.extraction.sample_size|default:"—" }}{% else %}—{% endif %}
+              </td>
+              <td class="max-w-xs px-4 py-3 text-gray-700">
+                {% if row.has_data %}{{ row.extraction.key_findings|default:row.extraction.methodology|default:row.study.notes|truncatechars:120 }}{% else %}—{% endif %}
+              </td>
               <td class="px-4 py-3 text-right">
-                <a href="{% url 'reviews:extraction_form' review.pk row.study.pk %}" class="text-indigo-600 hover:underline">Open</a>
+                <a href="{% url 'reviews:extraction_form' review.pk row.study.pk %}" class="berm-btn berm-btn-compact">{% if row.has_data %}Edit{% else %}Extract{% endif %}</a>
               </td>
             </tr>
           {% endfor %}

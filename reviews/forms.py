@@ -124,6 +124,15 @@ class ExtractionForm(StyledModelForm):
             "key_findings": forms.Textarea(attrs={"rows": 5}),
         }
 
+    def clean(self):
+        cleaned = super().clean()
+        fields = ("sample_size", "methodology", "key_findings", "notes")
+        if not any((cleaned.get(name) or "").strip() for name in fields):
+            raise ValidationError(
+                "Enter at least one detail (sample size, methodology, key findings, or notes) before saving."
+            )
+        return cleaned
+
 
 class QualityAppraisalForm(StyledModelForm):
     class Meta:
