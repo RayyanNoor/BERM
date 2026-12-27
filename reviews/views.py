@@ -1023,7 +1023,13 @@ def member_remove(request, pk, membership_pk):
 def comments(request, pk):
     review = get_review_for_member(request.user, pk)
     context = review_context(request.user, review, "comments")
-    context["form"] = CommentForm(review=review)
+    initial = {}
+    study_id = request.GET.get("study", "").strip()
+    if study_id.isdecimal():
+        study = review.studies.filter(pk=int(study_id)).first()
+        if study:
+            initial["study"] = study
+    context["form"] = CommentForm(review=review, initial=initial)
     context["comment_list"] = review.comments.select_related("author", "study")
     return render(request, "reviews/comments.html", context)
 

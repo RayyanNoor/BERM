@@ -17,9 +17,12 @@
             <h3 class="font-semibold">{{ row.study.title }}</h3>
             <p class="mt-1 text-sm text-gray-600">{{ row.appraisals|length }} appraisal{{ row.appraisals|length|pluralize }}</p>
           </div>
-          {% if can_contribute %}
-            <a class="berm-btn" href="{% url 'reviews:appraisal_edit' review.pk row.study.pk %}">{% if row.has_own_appraisal %}Edit my appraisal{% else %}Appraise study{% endif %}</a>
-          {% endif %}
+          <div class="flex flex-wrap gap-2">
+            <a class="berm-btn" href="{% url 'reviews:comments' review.pk %}?study={{ row.study.pk }}">Discuss</a>
+            {% if can_contribute %}
+              <a class="berm-btn" href="{% url 'reviews:appraisal_edit' review.pk row.study.pk %}">{% if row.has_own_appraisal %}Edit my appraisal{% else %}Appraise study{% endif %}</a>
+            {% endif %}
+          </div>
         </div>
         <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div>
