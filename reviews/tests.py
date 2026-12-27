@@ -366,6 +366,9 @@ class WorkflowTests(TestCase):
         self.client.logout()
         anonymous = self.client.get(reverse("reviews:dashboard"))
         self.assertContains(anonymous, "BERM")
+        self.assertContains(anonymous, "Get started")
+        self.assertContains(anonymous, "Search &amp; Import Papers")
+        self.assertNotContains(anonymous, "Evening smartphone use")
         private = self.client.get(reverse("reviews:review_detail", args=[self.review.pk]))
         self.assertRedirects(private, f"{reverse('login')}?next=/reviews/{self.review.pk}/")
 
@@ -688,3 +691,12 @@ class WorkflowTests(TestCase):
         list_res = self.client.get(reverse("reviews:extraction", args=[self.review.pk]))
         self.assertContains(list_res, "n=320")
         self.assertContains(list_res, "Reduced sleep duration")
+
+
+    def test_supervisors_handles_unknown_user_without_500(self):
+        res = self.client.post(
+            reverse("reviews:supervisors"),
+            {"identifier": "nonexistent@example.com"},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "No user with that username or email.")

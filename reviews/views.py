@@ -362,7 +362,18 @@ def register(request):
 
 def dashboard(request):
     if not request.user.is_authenticated:
-        return render(request, "reviews/landing.html")
+        return render(
+            request,
+            "reviews/landing.html",
+            {
+                "stats": {
+                    "reviews": Review.objects.count(),
+                    "studies": Study.objects.count(),
+                    "decisions": ScreeningDecision.objects.count(),
+                    "researchers": User.objects.count(),
+                }
+            },
+        )
     student_groups = []
     links = (
         Supervision.objects.filter(supervisor=request.user)
@@ -395,20 +406,22 @@ def supervisors(request):
     if request.method == "POST":
         form = SupervisorForm(request.POST)
         if form.is_valid():
-            chosen = find_user(form.cleaned_data["identifier"])
-            if chosen is None:
-                form.add_error("identifier", "No user with that username or email.")
-            elif chosen.id == request.user.id:
-                form.add_error("identifier", "You cannot add yourself as a supervisor.")
-            elif Supervision.objects.filter(student=request.user, supervisor=chosen).exists():
-                form.add_error("identifier", f"{chosen.username} is already your supervisor.")
+            try:
+                chosen = find_user(form.cleaned_data["identifier"])
+            except ValidationError as exc:
+                form.add_error("identifier", exc)
             else:
-                Supervision.objects.create(student=request.user, supervisor=chosen)
-                messages.success(
-                    request,
-                    f"{chosen.username} can now read your reviews and leave comments.",
-                )
-                return redirect("reviews:supervisors")
+                if chosen.id == request.user.id:
+                    form.add_error("identifier", "You cannot add yourself as a supervisor.")
+                elif Supervision.objects.filter(student=request.user, supervisor=chosen).exists():
+                    form.add_error("identifier", f"{chosen.username} is already your supervisor.")
+                else:
+                    Supervision.objects.create(student=request.user, supervisor=chosen)
+                    messages.success(
+                        request,
+                        f"{chosen.username} can now read your reviews and leave comments.",
+                    )
+                    return redirect("reviews:supervisors")
     return render(
         request,
         "reviews/supervisors.html",

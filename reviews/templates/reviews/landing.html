@@ -17,129 +17,606 @@
       </div>
     </header>
 
-    <section class="mx-auto max-w-5xl px-4 pb-20 pt-14">
-      <div class="max-w-3xl">
-        <span class="berm-eyebrow">Systematic Literature Review Workbench</span>
-        <h1 class="mt-3 text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl">
-          Screen faster. Synthesize clearly.
-        </h1>
-        <p class="mt-4 text-base leading-relaxed text-gray-600 sm:text-lg">
-          A dedicated workspace for research teams to import citations, screen studies with full decision history, compare quality appraisals, and share progress with supervisors.
+    <main class="berm-landing-shell">
+      <div class="berm-hero-block">
+        <div class="berm-hero-top">
+          <span class="berm-eyebrow">Systematic Literature Review</span>
+          {% if stats.reviews or stats.studies or stats.researchers %}
+            <span class="berm-live-badge tabular-nums">
+              <span class="berm-live-dot" aria-hidden="true"></span>
+              {{ stats.reviews }} reviews · {{ stats.studies }} studies · {{ stats.decisions }} decisions
+            </span>
+          {% endif %}
+        </div>
+        <h1 class="berm-hero-title">Screen faster. Synthesize clearly.</h1>
+        <p class="berm-hero-copy">
+          One collaborative workspace for literature search, audited screening, quality appraisal, and data extraction.
         </p>
-        <div class="mt-7 flex flex-wrap items-center gap-3">
-          <a href="{% url 'register' %}" class="berm-btn berm-btn-primary">Create workspace</a>
-          <a href="{% url 'login' %}" class="berm-btn">Sign in to demo</a>
+        <div class="berm-hero-cta">
+          <a href="{% url 'register' %}" class="berm-btn berm-btn-primary">Get started &rarr;</a>
         </div>
       </div>
 
-      <div class="berm-panel mt-12 overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2.5">
-          <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Workspace preview">
-            <button type="button" class="berm-pill is-active" data-preview-tab="screen" role="tab" aria-selected="true">Screening Queue</button>
-            <button type="button" class="berm-pill" data-preview-tab="import" role="tab" aria-selected="false">CSV · BibTeX · RIS</button>
-            <button type="button" class="berm-pill" data-preview-tab="evidence" role="tab" aria-selected="false">Evidence &amp; Summary</button>
-          </div>
-          <span class="tabular-nums text-xs text-gray-500">Sample interactive preview · Sign in to open your workspace</span>
+      <section class="berm-showcase" aria-label="Interactive workflow showcase">
+        <div class="berm-step-rail" role="tablist" aria-label="Workflow stages">
+          <button type="button" class="berm-step-tab is-active" data-stage="ingest" role="tab" aria-selected="true">
+            <span class="berm-step-idx">01</span>
+            <span class="berm-step-meta">
+              <span class="berm-step-name">Search &amp; Import Papers</span>
+              <span class="berm-step-hint">OpenAlex database · .csv, .bib, .ris files</span>
+            </span>
+            <span class="berm-step-progress"><span class="berm-step-progress-fill"></span></span>
+          </button>
+
+          <button type="button" class="berm-step-tab" data-stage="screen" role="tab" aria-selected="false">
+            <span class="berm-step-idx">02</span>
+            <span class="berm-step-meta">
+              <span class="berm-step-name">Screen as a Team</span>
+              <span class="berm-step-hint">Include, Exclude &amp; Maybe · Audit log</span>
+            </span>
+            <span class="berm-step-progress"><span class="berm-step-progress-fill"></span></span>
+          </button>
+
+          <button type="button" class="berm-step-tab" data-stage="appraise" role="tab" aria-selected="false">
+            <span class="berm-step-idx">03</span>
+            <span class="berm-step-meta">
+              <span class="berm-step-name">Rate Study Quality</span>
+              <span class="berm-step-hint">Compare reviewer ratings · Spot conflicts</span>
+            </span>
+            <span class="berm-step-progress"><span class="berm-step-progress-fill"></span></span>
+          </button>
+
+          <button type="button" class="berm-step-tab" data-stage="synthesize" role="tab" aria-selected="false">
+            <span class="berm-step-idx">04</span>
+            <span class="berm-step-meta">
+              <span class="berm-step-name">Extract Data &amp; Export</span>
+              <span class="berm-step-hint">Summary table · CSV · Supervisors</span>
+            </span>
+            <span class="berm-step-progress"><span class="berm-step-progress-fill"></span></span>
+          </button>
         </div>
 
-        <div class="p-5 sm:p-6">
-          <div data-preview-panel="screen">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span id="demo-status-pill" class="study-status px-2.5 py-0.5 text-xs font-medium">Pending</span>
-                <span class="tabular-nums text-xs text-gray-500">Study 1 of 5</span>
-              </div>
-              <span class="text-xs text-gray-500">Try clicking a decision below</span>
+        <div class="berm-stage-canvas">
+          <div class="berm-stage-view is-visible" data-stage-view="ingest">
+            <div class="berm-viz-head">
+              <span class="berm-viz-label">How Papers Get Added</span>
+              <span class="berm-viz-pill">Duplicates removed automatically</span>
             </div>
-            <h2 class="mt-3 text-lg font-semibold text-gray-900">Evening smartphone use and adolescent sleep onset</h2>
-            <p class="mt-1 text-xs text-gray-500">Hale L, Guan S · 2018 · DOI: 10.1000/demo.sleep.1</p>
-            <p class="mt-3 rounded-md bg-slate-50 p-3 text-sm leading-relaxed text-gray-700">
-              Cross-sectional survey of 320 high-school students measuring bedtime screen exposure, sleep latency, and next-day fatigue across school nights.
+            <div class="berm-funnel-viz">
+              <div class="berm-source-chips">
+                <span class="berm-chip-node">OpenAlex (Free DB)</span>
+                <span class="berm-chip-node">.csv</span>
+                <span class="berm-chip-node">.bib (BibTeX)</span>
+                <span class="berm-chip-node">.ris</span>
+              </div>
+              <div class="berm-flow-line"><span class="berm-flow-pulse"></span></div>
+              <div class="berm-gate-node">
+                <span class="berm-gate-title">Automatic Duplicate Check</span>
+                <span class="berm-gate-sub">Matches paper titles and DOIs so you never screen twice</span>
+              </div>
+              <div class="berm-flow-line"><span class="berm-flow-pulse"></span></div>
+              <div class="berm-output-node">
+                <span class="berm-output-title">Ready-to-Screen Study List</span>
+                <span class="berm-output-sub">Searchable and filterable by status</span>
+              </div>
+            </div>
+            <p class="berm-viz-caption">
+              Search live on <strong>OpenAlex</strong> (an open academic database), or upload citation files exported from Google Scholar, Scopus, IEEE, or Zotero (<strong>.csv</strong>, <strong>.bib</strong>, <strong>.ris</strong>).
             </p>
-            <div class="mt-4 flex flex-wrap items-center gap-2">
-              <button type="button" class="berm-btn berm-btn-primary berm-btn-compact" data-demo-decision="Included" data-demo-cls="study-status-included">
-                Include <span class="berm-kbd">I</span>
-              </button>
-              <button type="button" class="berm-btn berm-btn-danger berm-btn-compact" data-demo-decision="Excluded" data-demo-cls="study-status-excluded">
-                Exclude <span class="berm-kbd">E</span>
-              </button>
-              <button type="button" class="berm-btn berm-btn-compact" data-demo-decision="Maybe" data-demo-cls="study-status-maybe">
-                Maybe <span class="berm-kbd">M</span>
-              </button>
-            </div>
           </div>
 
-          <div data-preview-panel="import" hidden>
-            <h2 class="text-base font-semibold text-gray-900">Multi-format ingestion with duplicate checks</h2>
-            <p class="mt-1 text-sm text-gray-600">Upload exports straight from Google Scholar, IEEE Xplore, Scopus, or Zotero. Matching titles and DOIs are flagged and skipped automatically.</p>
-            <div class="mt-4 grid gap-3 sm:grid-cols-3">
-              <div class="rounded-md border border-gray-200 bg-slate-50 p-3 text-xs">
-                <p class="font-semibold text-gray-900">CSV (.csv)</p>
-                <p class="mt-1 text-gray-600">Structured 5-column import with row-level validation.</p>
+          <div class="berm-stage-view" data-stage-view="screen" hidden>
+            <div class="berm-viz-head">
+              <span class="berm-viz-label">Example Screening Progress</span>
+              <span class="berm-viz-pill">Shortcuts: I · E · M</span>
+            </div>
+            <div class="berm-meter-stack">
+              <div class="berm-bar-row">
+                <span class="berm-bar-name">Included</span>
+                <div class="berm-bar-track"><div class="berm-bar-val berm-bar-in" style="width: 38%;"></div></div>
+                <span class="tabular-nums berm-bar-pct">38%</span>
               </div>
-              <div class="rounded-md border border-gray-200 bg-slate-50 p-3 text-xs">
-                <p class="font-semibold text-gray-900">BibTeX (.bib)</p>
-                <p class="mt-1 text-gray-600">Parses @article / @inproceedings entries, DOIs, and abstracts.</p>
+              <div class="berm-bar-row">
+                <span class="berm-bar-name">Excluded</span>
+                <div class="berm-bar-track"><div class="berm-bar-val berm-bar-ex" style="width: 46%;"></div></div>
+                <span class="tabular-nums berm-bar-pct">46%</span>
               </div>
-              <div class="rounded-md border border-gray-200 bg-slate-50 p-3 text-xs">
-                <p class="font-semibold text-gray-900">RIS (.ris)</p>
-                <p class="mt-1 text-gray-600">Standard tagged format from PubMed, Scopus, and Web of Science.</p>
+              <div class="berm-bar-row">
+                <span class="berm-bar-name">Maybe</span>
+                <div class="berm-bar-track"><div class="berm-bar-val berm-bar-maybe" style="width: 16%;"></div></div>
+                <span class="tabular-nums berm-bar-pct">16%</span>
               </div>
             </div>
+            <p class="berm-viz-caption">
+              Read each abstract beside your inclusion rules and mark it <strong>Include</strong>, <strong>Exclude</strong> (reason required), or <strong>Maybe</strong>. Every change logs who decided and when.
+            </p>
           </div>
 
-          <div data-preview-panel="evidence" hidden>
-            <h2 class="text-base font-semibold text-gray-900">Real-time progress, appraisal disagreements &amp; CSV export</h2>
-            <p class="mt-1 text-sm text-gray-600">Track screening completion, compare independent quality appraisals across reviewers, and collect supervisor endorsements.</p>
-            <div class="mt-4 space-y-3">
-              <div>
-                <div class="flex justify-between text-xs text-gray-600">
-                  <span>Screening completion</span>
-                  <span class="tabular-nums font-medium">80%</span>
-                </div>
-                <div class="berm-meter-track mt-1.5"><div class="berm-meter-fill" style="width: 80%;"></div></div>
+          <div class="berm-stage-view" data-stage-view="appraise" hidden>
+            <div class="berm-viz-head">
+              <span class="berm-viz-label">Example Quality Comparison</span>
+              <span class="berm-viz-pill berm-viz-pill--warn">1 Disagreement Flagged</span>
+            </div>
+            <div class="berm-matrix">
+              <div class="berm-matrix-row berm-matrix-head">
+                <span>Criterion</span>
+                <span class="berm-matrix-col">Reviewer 1</span>
+                <span class="berm-matrix-col">Reviewer 2</span>
+                <span class="berm-matrix-state">Status</span>
               </div>
-              <div>
-                <div class="flex justify-between text-xs text-gray-600">
-                  <span>Data extraction</span>
-                  <span class="tabular-nums font-medium">67%</span>
-                </div>
-                <div class="berm-meter-track mt-1.5"><div class="berm-meter-fill" style="width: 67%;"></div></div>
+              <div class="berm-matrix-row">
+                <span>Study design</span>
+                <span class="berm-tag-ok">Adequate</span>
+                <span class="berm-tag-ok">Adequate</span>
+                <span class="berm-matrix-state">Aligned</span>
+              </div>
+              <div class="berm-matrix-row is-conflict">
+                <span>Bias control</span>
+                <span class="berm-tag-ok">Adequate</span>
+                <span class="berm-tag-warn">Concern</span>
+                <span class="berm-matrix-state">Flagged</span>
+              </div>
+              <div class="berm-matrix-row">
+                <span>Outcome reporting</span>
+                <span class="berm-tag-ok">Adequate</span>
+                <span class="berm-tag-ok">Adequate</span>
+                <span class="berm-matrix-state">Aligned</span>
               </div>
             </div>
+            <p class="berm-viz-caption">
+              Each reviewer independently rates every included paper. Whenever two reviewers disagree on a criterion, BERM highlights it so the team can resolve it together.
+            </p>
+          </div>
+
+          <div class="berm-stage-view" data-stage-view="synthesize" hidden>
+            <div class="berm-viz-head">
+              <span class="berm-viz-label">Team Roles &amp; Output</span>
+              <span class="berm-viz-pill">Ready for CSV export</span>
+            </div>
+            <div class="berm-role-orbit">
+              <div class="berm-orbit-card">
+                <span class="review-role review-role-owner">Owner</span>
+                <span class="berm-orbit-desc">Creates reviews &amp; invites team</span>
+              </div>
+              <div class="berm-orbit-card">
+                <span class="review-role review-role-screener">Screener</span>
+                <span class="berm-orbit-desc">Screens &amp; extracts key findings</span>
+              </div>
+              <div class="berm-orbit-card">
+                <span class="review-role review-role-screener">Supervisor</span>
+                <span class="berm-orbit-desc">Comments &amp; endorses studies</span>
+              </div>
+            </div>
+            <p class="berm-viz-caption">
+              Record sample sizes, methods, and key findings for included papers, export filtered tables to <strong>CSV</strong>, and invite a supervisor to review your progress without editing decisions.
+            </p>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </main>
   </div>
   {% include "reviews/_footer.html" %}
 </div>
 <style>
   .berm-hero-wash {
-    background-image: radial-gradient(ellipse 75% 45% at 15% 0%, var(--accent-soft), transparent 70%);
+    background-image:
+      radial-gradient(ellipse 65% 45% at 15% 0%, var(--accent-soft), transparent 70%),
+      radial-gradient(ellipse 45% 35% at 85% 20%, var(--accent-soft), transparent 70%);
+  }
+  .berm-landing-shell {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 3rem 1.25rem 4rem;
+  }
+  .berm-hero-block {
+    max-width: 46rem;
+  }
+  .berm-hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .berm-live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+  }
+  .berm-live-dot {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 9999px;
+    background: #2d6a4f;
+    animation: bermPulse 2.2s infinite;
+  }
+  @keyframes bermPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+  .berm-hero-title {
+    margin-top: 0.9rem;
+    font-size: clamp(2.1rem, 4.4vw, 3.15rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--text-primary);
+  }
+  .berm-hero-copy {
+    margin-top: 0.9rem;
+    font-size: 1.05rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+  }
+  .berm-hero-cta {
+    margin-top: 1.5rem;
+  }
+  .berm-showcase {
+    margin-top: 2.75rem;
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+  @media (max-width: 860px) {
+    .berm-showcase { grid-template-columns: 1fr; }
+  }
+  .berm-step-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .berm-step-tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    width: 100%;
+    text-align: left;
+    padding: 0.9rem 1rem;
+    border-radius: 0.65rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+  }
+  .berm-step-tab:hover {
+    transform: translateX(3px);
+    border-color: var(--border-strong);
+  }
+  .berm-step-tab.is-active {
+    border-color: var(--accent);
+    box-shadow: 0 8px 24px rgba(61, 90, 115, 0.12);
+    transform: translateX(4px);
+  }
+  .berm-step-idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent-text);
+    padding: 0.3rem 0.45rem;
+    border-radius: 0.4rem;
+    background: var(--accent-soft);
+  }
+  .berm-step-tab.is-active .berm-step-idx {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .berm-step-meta {
+    display: flex;
+    flex-direction: column;
+  }
+  .berm-step-name {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .berm-step-hint {
+    margin-top: 0.15rem;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+  }
+  .berm-step-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: transparent;
+  }
+  .berm-step-tab.is-active .berm-step-progress-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    animation: bermBarSweep 8.5s linear infinite;
+  }
+  .berm-showcase.is-paused .berm-step-progress-fill {
+    animation: none;
+    width: 100%;
+  }
+  @keyframes bermBarSweep {
+    from { width: 0%; }
+    to { width: 100%; }
+  }
+  .berm-stage-canvas {
+    border-radius: 0.75rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
+    padding: 1.5rem;
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .berm-stage-view {
+    animation: bermSlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes bermSlideUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .berm-viz-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 1.35rem;
+  }
+  .berm-viz-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+  .berm-viz-pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .berm-viz-pill--warn {
+    background: rgba(176, 137, 72, 0.16);
+    color: #9a6b2f;
+  }
+  .berm-funnel-viz {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .berm-source-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.45rem;
+  }
+  .berm-chip-node {
+    padding: 0.35rem 0.7rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .berm-flow-line {
+    position: relative;
+    width: 2px;
+    height: 1.35rem;
+    background: var(--border-strong);
+    overflow: hidden;
+  }
+  .berm-flow-pulse {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    background: var(--accent);
+    animation: bermDrop 2.2s ease-in-out infinite;
+  }
+  @keyframes bermDrop {
+    from { top: -50%; }
+    to { top: 100%; }
+  }
+  .berm-gate-node, .berm-output-node {
+    width: 100%;
+    max-width: 22rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.55rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    text-align: center;
+  }
+  .berm-output-node {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .berm-gate-title, .berm-output-title {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .berm-gate-sub, .berm-output-sub {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+  }
+  .berm-meter-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+  .berm-bar-row {
+    display: grid;
+    grid-template-columns: 4.8rem 1fr 2.6rem;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+  }
+  .berm-bar-name { font-weight: 600; color: var(--text-primary); }
+  .berm-bar-pct { text-align: right; color: var(--text-muted); }
+  .berm-bar-track {
+    height: 0.55rem;
+    border-radius: 9999px;
+    background: var(--bg-subtle);
+    overflow: hidden;
+  }
+  .berm-bar-val {
+    height: 100%;
+    border-radius: 9999px;
+    animation: bermGrow 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes bermGrow { from { transform: scaleX(0); transform-origin: left; } to { transform: scaleX(1); } }
+  .berm-bar-in { background: #2d6a4f; }
+  .berm-bar-ex { background: #9b3b46; }
+  .berm-bar-maybe { background: #b08948; }
+  .berm-audit-strip {
+    margin-top: 1.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.5rem;
+    background: var(--bg-subtle);
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+  .berm-audit-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 9999px;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+  .berm-matrix {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .berm-matrix-row {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr 0.7fr;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    font-size: 0.8rem;
+    color: var(--text-primary);
+  }
+  .berm-viz-caption {
+    margin-top: 1.25rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+  .berm-viz-caption strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+  .berm-matrix-head {
+    background: transparent;
+    border-color: transparent;
+    padding-top: 0;
+    padding-bottom: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+  .berm-matrix-col {
+    text-align: center;
+  }
+  .berm-matrix-row.is-conflict {
+    border-color: rgba(176, 137, 72, 0.5);
+    background: rgba(176, 137, 72, 0.08);
+  }
+  .berm-tag-ok, .berm-tag-warn {
+    display: inline-block;
+    text-align: center;
+    padding: 0.16rem 0.45rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .berm-tag-ok { background: rgba(45, 106, 79, 0.14); color: #2d6a4f; }
+  .berm-tag-warn { background: rgba(176, 137, 72, 0.2); color: #9a6b2f; }
+  html[data-theme="dark"] .berm-tag-ok { color: #a7d7c5; }
+  html[data-theme="dark"] .berm-tag-warn { color: #e7cb93; }
+  .berm-matrix-state {
+    text-align: right;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .berm-role-orbit {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  @media (max-width: 520px) {
+    .berm-role-orbit { grid-template-columns: 1fr; }
+  }
+  .berm-orbit-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.85rem;
+    border-radius: 0.55rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+  }
+  .berm-orbit-desc {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
   }
 </style>
 <script>
   (() => {
-    const tabs = Array.from(document.querySelectorAll("[data-preview-tab]"));
-    const panels = Array.from(document.querySelectorAll("[data-preview-panel]"));
-    tabs.forEach(tab => {
-      tab.addEventListener("click", () => {
-        const target = tab.dataset.previewTab;
-        tabs.forEach(t => {
-          const active = t === tab;
-          t.classList.toggle("is-active", active);
-          t.setAttribute("aria-selected", String(active));
-        });
-        panels.forEach(p => { p.hidden = p.dataset.previewPanel !== target; });
-      });
-    });
+    const showcase = document.querySelector(".berm-showcase");
+    const tabs = Array.from(document.querySelectorAll("[data-stage]"));
+    const views = Array.from(document.querySelectorAll("[data-stage-view]"));
+    let idx = 0;
 
-    const pill = document.getElementById("demo-status-pill");
-    document.querySelectorAll("[data-demo-decision]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        pill.textContent = btn.dataset.demoDecision;
-        pill.className = "study-status px-2.5 py-0.5 text-xs font-medium " + btn.dataset.demoCls;
+    function showStage(index) {
+      idx = index;
+      const target = tabs[idx].dataset.stage;
+      tabs.forEach((t, i) => {
+        const active = i === idx;
+        t.classList.toggle("is-active", active);
+        t.setAttribute("aria-selected", String(active));
+      });
+      views.forEach(v => {
+        v.hidden = v.dataset.stageView !== target;
+      });
+    }
+
+    let timer = setInterval(() => showStage((idx + 1) % tabs.length), 8500);
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => {
+        clearInterval(timer);
+        if (showcase) showcase.classList.add("is-paused");
+        showStage(i);
       });
     });
   })();

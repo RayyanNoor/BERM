@@ -338,3 +338,4 @@ html[data-theme="dark"] {
 @media (min-width: 768px) {
   .md\:inline { display: inline; }
 }
+.justify-center { justify-content: center; }
