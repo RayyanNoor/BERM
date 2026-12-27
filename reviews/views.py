@@ -1127,6 +1127,41 @@ def query_openalex(query, year_from=None, limit=12):
     return results
 
 
+def suggest_search_queries(review):
+    """Derive up to 3 concise search queries from the review's title."""
+    stop_words = {
+        "a", "an", "and", "are", "as", "at", "be", "between", "by", "effect",
+        "effects", "for", "from", "how", "impact", "impacts", "in", "into",
+        "is", "literature", "meta", "analysis", "of", "on", "or", "overview",
+        "review", "role", "scoping", "study", "studies", "systematic", "the",
+        "to", "versus", "vs", "with",
+    }
+    words = [
+        w for w in re.findall(r"[a-zA-Z0-9]+", (review.title or "").lower())
+        if w not in stop_words and len(w) > 1
+    ]
+    if not words:
+        return []
+    candidates = []
+    if len(words) <= 4:
+        candidates.append(" ".join(words))
+    else:
+        candidates.append(" ".join(words[:4]))
+        candidates.append(" ".join(words[-4:]))
+        candidates.append(" ".join(words[:2] + words[-2:]))
+    if len(words) >= 3:
+        candidates.append(" ".join(words[:3]))
+    seen = set()
+    unique = []
+    for query in candidates:
+        if query and query not in seen:
+            seen.add(query)
+            unique.append(query)
+        if len(unique) == 3:
+            break
+    return unique
+
+
 @login_required
 def literature_search(request, pk):
     review = get_review_for_member(request.user, pk)
@@ -1160,6 +1195,7 @@ def literature_search(request, pk):
     context["year_from"] = year_raw
     context["results"] = results
     context["search_error"] = search_error
+    context["suggested_queries"] = suggest_search_queries(review)
     return render(request, "reviews/literature_search.html", context)
 
 

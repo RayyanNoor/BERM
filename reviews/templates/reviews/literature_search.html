@@ -33,12 +33,14 @@
     <button id="openalex-search-btn" type="submit" class="berm-btn berm-btn-primary">Search OpenAlex</button>
   </form>
 
-  <div class="mb-6 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-    <span>Try:</span>
-    <button type="button" class="berm-pill" data-quick-query="smartphone adolescent sleep">smartphone adolescent sleep</button>
-    <button type="button" class="berm-pill" data-quick-query="machine learning systematic review screening">machine learning systematic review screening</button>
-    <button type="button" class="berm-pill" data-quick-query="social media anxiety youth">social media anxiety youth</button>
-  </div>
+  {% if suggested_queries %}
+    <div class="mb-6 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+      <span>Suggested from this review:</span>
+      {% for suggestion in suggested_queries %}
+        <button type="button" class="berm-pill" data-quick-query="{{ suggestion }}">{{ suggestion }}</button>
+      {% endfor %}
+    </div>
+  {% endif %}
 
   {% if search_error %}
     <div class="berm-toast mb-6 bg-red-50 text-red-800">
