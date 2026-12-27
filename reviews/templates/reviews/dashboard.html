@@ -47,7 +47,7 @@
             {% if group.reviews %}
               <div class="review-grid mt-2">
                 {% for row in group.reviews %}
-                  {% include "reviews/_review_card.html" %}
+                  {% include "reviews/_review_card.html" with role_override="Supervisor" %}
                 {% endfor %}
               </div>
             {% else %}
