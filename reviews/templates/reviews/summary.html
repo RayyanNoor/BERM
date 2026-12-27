@@ -88,21 +88,39 @@
         <tbody class="divide-y divide-gray-100">
           {% for row in rows %}
             <tr class="align-top">
-              <td class="px-4 py-3 font-medium">{{ row.study.title }}</td>
-              <td class="px-4 py-3">{{ row.study.authors|default:"—" }}</td>
-              <td class="px-4 py-3">{{ row.study.year|default:"—" }}</td>
+              <td class="px-4 py-3 font-medium">
+                <div class="sum-clamp" data-sum-expand>{{ row.study.title }}</div>
+                <button type="button" class="sum-toggle" data-sum-btn hidden>Show more</button>
+              </td>
+              <td class="px-4 py-3">
+                <div class="sum-clamp" data-sum-expand>{{ row.study.authors|default:"—" }}</div>
+                <button type="button" class="sum-toggle" data-sum-btn hidden>Show more</button>
+              </td>
+              <td class="tabular-nums px-4 py-3">{{ row.study.year|default:"—" }}</td>
               <td class="px-4 py-3">{% include "reviews/_badge.html" with study=row.study %}</td>
               {% if selected == "total" or selected == "excluded" %}
-                <td class="px-4 py-3">{{ row.study.exclusion_reason|default:"-" }}</td>
+                <td class="px-4 py-3">
+                  <div class="sum-clamp" data-sum-expand>{{ row.study.exclusion_reason|default:"-" }}</div>
+                  <button type="button" class="sum-toggle" data-sum-btn hidden>Show more</button>
+                </td>
               {% endif %}
               {% if show_extraction %}
               {% if row.study.status != "included" %}
                 <td colspan="4" class="px-4 py-3 text-gray-500">&mdash;</td>
               {% elif row.has_data %}
                 <td class="px-4 py-3">{{ row.extraction.sample_size|default:"—" }}</td>
-                <td class="max-w-xs whitespace-pre-wrap px-4 py-3">{{ row.extraction.methodology|default:"—" }}</td>
-                <td class="max-w-xs whitespace-pre-wrap px-4 py-3">{{ row.extraction.key_findings|default:"—" }}</td>
-                <td class="max-w-xs whitespace-pre-wrap px-4 py-3">{{ row.study.notes|default:"—" }}</td>
+                <td class="max-w-xs px-4 py-3">
+                  <div class="sum-clamp whitespace-pre-wrap" data-sum-expand>{{ row.extraction.methodology|default:"—" }}</div>
+                  <button type="button" class="sum-toggle" data-sum-btn hidden>Show more</button>
+                </td>
+                <td class="max-w-xs px-4 py-3">
+                  <div class="sum-clamp whitespace-pre-wrap" data-sum-expand>{{ row.extraction.key_findings|default:"—" }}</div>
+                  <button type="button" class="sum-toggle" data-sum-btn hidden>Show more</button>
+                </td>
+                <td class="max-w-xs px-4 py-3">
+                  <div class="sum-clamp whitespace-pre-wrap" data-sum-expand>{{ row.study.notes|default:"—" }}</div>
+                  <button type="button" class="sum-toggle" data-sum-btn hidden>Show more</button>
+                </td>
               {% else %}
                 <td colspan="4" class="px-4 py-3 text-gray-500">Not extracted yet</td>
               {% endif %}
@@ -117,4 +135,44 @@
       No studies match this filter.
     </div>
   {% endif %}
+  <style>
+    .sum-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .sum-clamp.is-expanded {
+      display: block;
+      -webkit-line-clamp: unset;
+    }
+    .sum-toggle {
+      margin-top: 0.25rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent-text);
+      cursor: pointer;
+    }
+    .sum-toggle:hover { text-decoration: underline; }
+  </style>
+  <script>
+    (() => {
+      document.querySelectorAll("[data-sum-expand]").forEach(el => {
+        const btn = el.parentElement.querySelector("[data-sum-btn]");
+        if (!btn) return;
+        if (el.scrollHeight <= el.clientHeight + 2) {
+          el.style.cursor = "default";
+          return;
+        }
+        btn.hidden = false;
+        const toggle = () => {
+          const expanded = el.classList.toggle("is-expanded");
+          btn.textContent = expanded ? "Show less" : "Show more";
+        };
+        btn.addEventListener("click", toggle);
+        el.addEventListener("click", toggle);
+      });
+    })();
+  </script>
 {% endblock %}
